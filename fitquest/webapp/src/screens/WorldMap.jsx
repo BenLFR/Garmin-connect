@@ -1,39 +1,65 @@
-// Carte du Royaume — exploration first: the REAL map (OSM), but hidden.
-// The world is dark; tiles are only revealed inside the hexes you have
+// Carte — exploration first: the REAL map (OSM), but hidden.
+// The world lies under mist; tiles are only revealed inside the hexes you have
 // actually run through. The frontier is half-glimpsed, weekly beacons
 // mark unexplored zones to go claim. Your city emerges as you run.
 // A toggle shows the full map (with past tracks & segment quests).
 import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
-import 'leaflet/dist/leaflet.css'
 import { api } from '../api'
-import { SegBar } from '../components.jsx'
+import { Layers } from 'lucide-react'
+import { Bar, questParts } from '../components.jsx'
 
 const M_PER_DEG_LAT = 111320
 const NEIGHBOURS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]]
 
-// pointy-top hex corners around a (lat, lon) centre, radius in metres
-function hexCorners(lat, lon, radiusM) {
-  const corners = []
-  for (let i = 0; i < 6; i++) {
-    const angle = ((60 * i - 30) * Math.PI) / 180
-    const dx = radiusM * Math.cos(angle)
-    const dy = radiusM * Math.sin(angle)
-    corners.push([
-      lat + dy / M_PER_DEG_LAT,
-      lon + dx / (M_PER_DEG_LAT * Math.cos((lat * Math.PI) / 180)),
-    ])
-  }
-  return corners
+// activity names come from Garmin/Strava and end up in popup HTML
+function escapeHtml(text) {
+  const el = document.createElement('i')
+  el.textContent = text
+  return el.innerHTML
 }
 
 function hexKeyToLatLon(h) { return [h.lat, h.lon] }
 
-// Canvas fog-of-war: one dark veil, clearings erased with composite
+// Seamless cloud texture, painted once from the class colours. Blobs wrap
+// around the tile edges so the pattern repeats without a seam.
+function mistTile(ground, light) {
+  const size = 640
+  const tile = document.createElement('canvas')
+  tile.width = tile.height = size
+  const ctx = tile.getContext('2d')
+  ctx.fillStyle = ground
+  ctx.fillRect(0, 0, size, size)
+  let seed = 7
+  const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
+  for (let i = 0; i < 46; i++) {
+    const x = rand() * size
+    const y = rand() * size
+    const r = 60 + rand() * 120
+    const alpha = 0.04 + rand() * 0.06
+    for (const dx of [-size, 0, size]) {
+      for (const dy of [-size, 0, size]) {
+        ctx.save()
+        ctx.translate(x + dx, y + dy)
+        ctx.scale(1, 0.42) // banks of mist lie flat
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r)
+        g.addColorStop(0, light)
+        g.addColorStop(1, 'transparent')
+        ctx.globalAlpha = alpha
+        ctx.fillStyle = g
+        ctx.fillRect(-r, -r, 2 * r, 2 * r)
+        ctx.restore()
+      }
+    }
+  }
+  return tile
+}
+
+// Canvas fog-of-war: one veil of mist, clearings erased with composite
 // 'destination-out'. Unlike an SVG polygon-with-holes (where overlapping
 // holes re-fill under the evenodd rule), overlapping erases are invisible
 // by construction — no hex tiling ever shows.
-function makeFogLayer(explored, frontier, radiusM) {
+function makeFogLayer(explored, frontier, radiusM, tile) {
   const Fog = L.Layer.extend({
     onAdd(map) {
       this._map = map
@@ -48,6 +74,13 @@ function makeFogLayer(explored, frontier, radiusM) {
       map.off('move zoom viewreset resize', this._redraw, this)
       L.DomUtil.remove(this._canvas)
       return this
+    },
+    _cellPx(cells) {
+      if (!cells.length) return 0
+      const { lat, lon } = cells[0]
+      const a = this._map.latLngToContainerPoint([lat, lon])
+      const b = this._map.latLngToContainerPoint([lat + radiusM / M_PER_DEG_LAT, lon])
+      return Math.abs(a.y - b.y)
     },
     _tracePath(ctx, cells) {
       const map = this._map
@@ -74,10 +107,16 @@ function makeFogLayer(explored, frontier, radiusM) {
       canvas.height = size.y
       L.DomUtil.setPosition(canvas, map.containerPointToLayerPoint([0, 0]))
       const ctx = canvas.getContext('2d')
-      ctx.fillStyle = 'rgba(11, 14, 26, 0.94)'
+      // the mist is anchored to the ground, so it pans with the map
+      const pattern = ctx.createPattern(tile, 'repeat')
+      const o = map.latLngToContainerPoint(map.options.fogOrigin || [0, 0])
+      pattern.setTransform(new DOMMatrix().translateSelf(o.x % tile.width, o.y % tile.height))
+      ctx.globalAlpha = 0.97
+      ctx.fillStyle = pattern
       ctx.fillRect(0, 0, size.x, size.y)
       ctx.globalCompositeOperation = 'destination-out'
-      ctx.filter = 'blur(6px)' // soft clearing edges, organic look
+      const blur = Math.max(3, Math.min(this._cellPx(explored) * 0.45, 12))
+      ctx.filter = `blur(${blur}px)` // soft clearing edges, organic look
       ctx.beginPath()
       this._tracePath(ctx, explored)
       ctx.globalAlpha = 1
@@ -86,6 +125,13 @@ function makeFogLayer(explored, frontier, radiusM) {
       this._tracePath(ctx, frontier)
       ctx.globalAlpha = 0.4
       ctx.fill() // the frontier: half-glimpsed, come claim it
+      // areas revealed this week keep a warm glow: visible progress
+      ctx.globalCompositeOperation = 'source-over'
+      ctx.beginPath()
+      this._tracePath(ctx, explored.filter((h) => h.newThisWeek))
+      ctx.globalAlpha = 0.16
+      ctx.fillStyle = '#ffcf6b'
+      ctx.fill()
       ctx.filter = 'none'
       ctx.globalAlpha = 1
       ctx.globalCompositeOperation = 'source-over'
@@ -103,15 +149,16 @@ const playerIcon = L.divIcon({
 
 const beaconIcon = L.divIcon({
   className: 'beacon-marker',
-  html: '<div class="beacon-star">⭐</div>',
-  iconSize: [26, 26],
-  iconAnchor: [13, 13],
+  html: '<svg viewBox="0 0 40 48" width="40" height="48"><path d="M20 47C12 36 5 28 5 18a15 15 0 0 1 30 0c0 10-7 18-15 29Z"/><path class="flame" d="M20 9c1 5 6 7 6 12a6 6 0 0 1-12 0c0-3 2-4 3-6 1 1 1.5 2 2 3 1-3 1-6 1-9Z"/></svg>',
+  iconSize: [40, 48],
+  iconAnchor: [20, 47],
+  popupAnchor: [0, -42],
 })
 
 export default function WorldMap() {
   const mapEl = useRef(null)
   const mapRef = useRef(null)
-  const layersRef = useRef({}) // { fog, frontier, history }
+  const layersRef = useRef({}) // { fog, history }
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   const [showAll, setShowAll] = useState(false)
@@ -123,13 +170,15 @@ export default function WorldMap() {
   useEffect(() => {
     if (!data || !mapEl.current || mapRef.current) return
 
+    const css = getComputedStyle(mapEl.current)
+    const colour = (name) => css.getPropertyValue(name).trim()
     const map = L.map(mapEl.current, { zoomControl: false, attributionControl: true })
     mapRef.current = map
-    L.control.zoom({ position: 'bottomright' }).addTo(map)
+    L.control.zoom({ position: 'topright' }).addTo(map)
 
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
-      className: 'grimoire-tiles',
+      className: 'painted-tiles',
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     }).addTo(map)
 
@@ -161,35 +210,24 @@ export default function WorldMap() {
     const center = data.player
       ? [data.player.lat, data.player.lon]
       : explored.length ? hexKeyToLatLon(explored[0]) : [48.8566, 2.3522]
-    const fog = makeFogLayer(explored, frontier, data.hexRadiusM)
-
-    // gold rim on hexes revealed this week — visible progress
-    const newThisWeek = L.layerGroup(
-      explored.filter((h) => h.newThisWeek).map((h) =>
-        L.polygon(hexCorners(h.lat, h.lon, data.hexRadiusM * 0.9), {
-          color: '#ffd166', weight: 1.5, fill: false, interactive: false,
-        })
-      )
-    )
+    map.options.fogOrigin = center
+    const fog = makeFogLayer(explored, frontier, data.hexRadiusM, mistTile(colour('--raised'), colour('--accent')))
 
     // -- HISTORY LAYER (full-map mode): past tracks + segment quests --------
     const historyItems = []
     data.tracks.forEach((t) => {
       if (t.points.length > 1) {
-        historyItems.push(L.polyline(t.points, { color: '#3ee6c1', weight: 3, opacity: 0.5 }))
+        historyItems.push(L.polyline(t.points, { color: '#c8452f', weight: 3.5, opacity: 0.75 }))
       }
     })
     data.segments.forEach((seg) => {
       if (seg.points.length < 2) return
-      const color = seg.doneThisWeek ? '#7ee881' : '#ffd166'
+      const color = seg.doneThisWeek ? '#2f7d5b' : '#e0992b'
       const line = L.polyline(seg.points, { color, weight: 5, opacity: 0.9 })
       line.bindPopup(
-        `<div class="seg-popup"><b>⚔️ ${seg.name}</b><br/>` +
-        `${seg.distanceKm} km · couru le ${seg.date}<br/>` +
-        (seg.doneThisWeek
-          ? '<span style="color:#7ee881">✓ reparcouru cette semaine</span>'
-          : '<span style="color:#ffd166">Quête : reparcours cet itinéraire</span>') +
-        '</div>'
+        `<b>${escapeHtml(seg.name)}</b>${String(seg.distanceKm).replace('.', ',')} km, couru le ` +
+        `${new Date(`${seg.date}T12:00:00`).toLocaleDateString('fr-FR')}<br/>` +
+        (seg.doneThisWeek ? 'Déjà reparcouru cette semaine.' : 'Reparcours cet itinéraire pour tenir le défi.')
       )
       historyItems.push(line)
     })
@@ -199,21 +237,25 @@ export default function WorldMap() {
     ;(data.explorationTargets || []).forEach((t) => {
       L.marker([t.lat, t.lon], { icon: beaconIcon })
         .addTo(map)
-        .bindPopup('<div class="seg-popup"><b>⭐ Zone inexplorée</b><br/>' +
-          'Cours jusqu\'ici pour révéler la carte (quête Cartographe).</div>')
+        .bindPopup('<b>Terrain inconnu</b>Cours jusqu\'ici pour lever la brume.')
     })
 
     if (data.player) {
       L.marker([data.player.lat, data.player.lon], { icon: playerIcon })
         .addTo(map)
-        .bindPopup('<b>Tu es ici</b> (fin de ta dernière sortie)')
+        .bindPopup('<b>Tu es ici</b>Fin de ta dernière sortie.')
     }
 
-    layersRef.current = { fog, newThisWeek, history }
+    layersRef.current = { fog, history }
     fog.addTo(map)
-    newThisWeek.addTo(map)
 
-    map.setView(center, 13)
+    // open on the player and this week's beacons, clear of the panel below
+    const targets = (data.explorationTargets || []).map((t) => [t.lat, t.lon])
+    if (targets.length) {
+      map.fitBounds([center, ...targets], {
+        paddingTopLeft: [36, 70], paddingBottomRight: [36, 290], maxZoom: 14,
+      })
+    } else map.setView(center, 13)
     return () => { map.remove(); mapRef.current = null }
   }, [data])
 
@@ -230,66 +272,41 @@ export default function WorldMap() {
   }, [showAll])
 
   if (error) {
-    return (
-      <div className="screen stack">
-        <div className="px-panel" style={{ color: 'var(--neon-boss)', fontSize: 12 }}>
-          Carte indisponible : {error}
-        </div>
-      </div>
-    )
+    return <div className="body"><p className="notice">La carte n'a pas pu être chargée : {error}</p></div>
   }
 
   const geoQuest = data?.geoQuests?.[0]
+  const beacons = data?.explorationTargets?.length || 0
 
   return (
-    <div className="screen" style={{ position: 'relative', padding: 0, overflow: 'hidden' }}>
-      <div ref={mapEl} style={{ width: '100%', height: 'calc(100vh - 64px)' }} />
-      <div
-        className="px-panel map-hud"
-        style={{
-          position: 'absolute', top: 10, left: 10, right: 10, zIndex: 1000,
-          background: 'rgba(21,26,46,0.92)', fontSize: 11, color: 'var(--ink-dim)',
-        }}
-      >
-        {!data ? (
-          <span className="font-px" style={{ fontSize: 10 }}>DÉCHIFFRAGE DE LA CARTE…</span>
-        ) : (
+    <div className="map-screen">
+      <div ref={mapEl} className="map" />
+      <div className="map-hud">
+        {!data ? <p>Lecture de tes traces…</p> : (
           <>
-            <div className="font-px" style={{ fontSize: 10, color: 'var(--ink)', marginBottom: 6 }}>
-              🗺️ TERRES CONNUES : {data.hexes.length} hexagone{data.hexes.length > 1 ? 's' : ''}
-              {data.newHexesThisWeek > 0 && (
-                <span style={{ color: 'var(--gold)' }}> · +{data.newHexesThisWeek} cette semaine</span>
-              )}
+            <div className="map-head">
+              <h1>{data.hexes.length}</h1>
+              <button className="btn small quiet" aria-pressed={showAll} onClick={() => setShowAll(!showAll)}>
+                <Layers size={17} aria-hidden="true" />{showAll ? 'Brume' : 'Mes traces'}
+              </button>
             </div>
-            {geoQuest && (
-              <div style={{ marginBottom: 6 }}>
-                <SegBar
-                  value={geoQuest.progress} max={geoQuest.target} segments={10} thin
-                  label={geoQuest.label} valueLabel={`${geoQuest.progress}/${geoQuest.target}`}
-                  color="var(--gold)"
-                />
-              </div>
-            )}
-            {(data.explorationTargets || []).length > 0 && !showAll && (
-              <div style={{ marginBottom: 6 }}>
-                ⭐ {data.explorationTargets.length} zone{data.explorationTargets.length > 1 ? 's' : ''} inexplorée{data.explorationTargets.length > 1 ? 's' : ''} balisée{data.explorationTargets.length > 1 ? 's' : ''} cette semaine — cours jusqu'aux étoiles pour dissiper la nuit.
-              </div>
-            )}
-            <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-              <a
-                onClick={() => setShowAll(!showAll)}
-                style={{ color: 'var(--neon-xp)', textDecoration: 'underline', cursor: 'pointer' }}
-              >
-                {showAll ? '🌫️ Revenir au mode exploration' : '🌍 Tout afficher (traces & segments)'}
-              </a>
-              {data.pendingActivities > 0 && (
-                <span>⏳ {data.pendingActivities} trace{data.pendingActivities > 1 ? 's' : ''} en déchiffrage</span>
-              )}
-              {data.demo && <span>Carte simulée (mode démo)</span>}
-            </div>
+            <p className="map-count">
+              zones explorées{data.newHexesThisWeek > 0 && `, dont ${data.newHexesThisWeek} cette semaine`}
+            </p>
             {data.hexes.length === 0 && !data.pendingActivities && (
-              <div style={{ marginTop: 6 }}>Le monde entier est encore dans la nuit : sors courir, chaque sortie révèle la carte.</div>
+              <p>Tout est encore sous la brume. Ta première sortie en lèvera un morceau.</p>
             )}
+            {beacons > 0 && !showAll && (
+              <p>Cours jusqu'à une balise pour lever la brume autour d'elle.</p>
+            )}
+            {geoQuest && (
+              <>
+                <div className="row-label"><span>{questParts(geoQuest.label).goal}</span><b>{geoQuest.progress} sur {geoQuest.target}</b></div>
+                <Bar value={geoQuest.progress} max={geoQuest.target} label={geoQuest.label} />
+              </>
+            )}
+            {data.pendingActivities > 0 && <p className="hint">{data.pendingActivities} trace{data.pendingActivities > 1 ? 's' : ''} encore à lire. Rouvre la carte pour continuer.</p>}
+            {data.demo && <p className="hint">Traces simulées (essai sans compte).</p>}
           </>
         )}
       </div>

@@ -1,7 +1,9 @@
 // Shared UI components — the DESIGN_SYSTEM.md library.
 import { useEffect, useRef, useState } from 'react'
+import { BookOpen, House, Map as MapIcon, PawPrint, Swords } from 'lucide-react'
+import { SCENES } from './art.jsx'
 
-// Animated numeric value (bars never jump — everything tweens)
+// Animated numeric value (bars never jump, everything tweens)
 export function useTween(target, duration = 600) {
   const [value, setValue] = useState(target)
   const fromRef = useRef(target)
@@ -23,75 +25,116 @@ export function useTween(target, duration = 600) {
   return value
 }
 
-// Segmented RPG bar (XP / HP / stats)
-export function SegBar({ value, max, segments = 20, color, glow, thin, label, valueLabel }) {
-  const animated = useTween(max > 0 ? value / max : 0)
-  const filled = animated * segments
+// Server quest labels read "Title — goal"
+export function questParts(label) {
+  const [title, goal = ''] = label.split(' — ')
+  return { title, goal: goal.charAt(0).toUpperCase() + goal.slice(1) }
+}
+
+export const fmt = (n) => Math.round(n).toLocaleString('fr-FR')
+
+// Plain progress bar (HP, quests, stats)
+export function Bar({ value, max, color, size, label }) {
+  const ratio = useTween(max > 0 ? Math.min(value / max, 1) : 0)
   return (
-    <div>
-      {label != null && (
-        <div className="bar-label">
-          <span>{label}</span>
-          {valueLabel != null && <span className="val">{valueLabel}</span>}
-        </div>
-      )}
-      <div
-        className={`seg-bar${thin ? ' thin' : ''}`}
-        style={{ '--seg-color': color, '--seg-glow': glow }}
-        role="progressbar" aria-valuenow={Math.round(value)} aria-valuemax={max}
-      >
-        {Array.from({ length: segments }, (_, i) => {
-          const cls = i + 1 <= filled ? 'on' : i < filled ? 'half' : ''
-          return <span key={i} className={`seg ${cls}`} />
-        })}
+    <div
+      className={`bar${size === 'lg' ? ' lg' : ''}`} style={{ '--bar': color }} aria-label={label}
+      role="progressbar" aria-valuemin={0} aria-valuenow={Math.round(value)} aria-valuemax={max}
+    >
+      <span style={{ width: `${ratio * 100}%` }} />
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Ridge — the XP bar: an elevation profile climbed from left to right.
+// Every level has its own profile, so a new level is a new climb.
+// ---------------------------------------------------------------------------
+
+const RIDGE_W = 340
+const RIDGE_H = 84
+
+function ridgePoints(level) {
+  let seed = level * 9301 + 49297
+  const rand = () => {
+    seed = (seed * 9301 + 49297) % 233280
+    return seed / 233280
+  }
+  const n = 26
+  const pts = []
+  let bump = 0
+  for (let i = 0; i <= n; i++) {
+    const t = i / n
+    bump = bump * 0.55 + (rand() - 0.5) * 17
+    const climb = 70 - 54 * Math.pow(t, 1.25)
+    const y = i === n ? 14 : Math.max(17, Math.min(75, climb + bump))
+    pts.push([t * RIDGE_W, y])
+  }
+  return pts
+}
+
+export function Ridge({ level, value, max, nextLabel }) {
+  const ratio = useTween(max > 0 ? Math.min(value / max, 1) : 0, 900)
+  const pts = ridgePoints(level)
+  const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join('')
+  const area = `${line}L${RIDGE_W} ${RIDGE_H}L0 ${RIDGE_H}Z`
+  const x = ratio * RIDGE_W
+  const i = Math.min(Math.floor(ratio * (pts.length - 1)), pts.length - 2)
+  const [x0, y0] = pts[i]
+  const [x1, y1] = pts[i + 1]
+  const y = y0 + ((x - x0) / (x1 - x0)) * (y1 - y0)
+  return (
+    <div className="ridge" role="progressbar" aria-label="Expérience" aria-valuemin={0} aria-valuenow={value} aria-valuemax={max}>
+      <svg viewBox={`0 0 ${RIDGE_W} ${RIDGE_H}`} aria-hidden="true">
+        <defs>
+          <clipPath id="ridge-done"><rect x="-4" y="-4" width={x + 4} height={RIDGE_H + 8} /></clipPath>
+        </defs>
+        <path d={area} className="ridge-todo" />
+        <path d={line} className="ridge-line" />
+        <g clipPath="url(#ridge-done)">
+          <path d={area} className="ridge-area" />
+          <path d={line} className="ridge-line done" />
+        </g>
+        <circle cx={Math.max(5, Math.min(x, RIDGE_W - 5))} cy={y} r="5" className="ridge-you" />
+      </svg>
+      <div className="ridge-legend">
+        <span><b>{fmt(value)}</b> / {fmt(max)} XP</span>
+        <span>{nextLabel}</span>
       </div>
     </div>
   )
 }
 
-export function VitalChip({ icon, num, cap, color }) {
-  return (
-    <div className="vital-chip">
-      <div className="icon">{icon}</div>
-      <div className="num" style={color ? { color } : undefined}>{num}</div>
-      <div className="cap">{cap}</div>
-    </div>
-  )
-}
-
-const STAT_META = {
-  stamina: { name: 'STAMINA', color: '#3ee6c1' },
-  force: { name: 'FORCE', color: '#ffb347' },
-  agilite: { name: 'AGILITÉ', color: '#ff4d8f' },
-  vitalite: { name: 'VITALITÉ', color: '#7ee881' },
-  discipline: { name: 'DISCIPLINE', color: '#8f7bff' },
-}
+const STATS = [
+  ['stamina', 'Endurance'], ['force', 'Force'], ['agilite', 'Agilité'],
+  ['vitalite', 'Vitalité'], ['discipline', 'Régularité'],
+]
 
 export function StatRows({ sheet }) {
   return (
-    <div>
-      {Object.entries(STAT_META).map(([key, meta]) => (
-        <div className="stat-row" key={key}>
-          <span className="name">{meta.name}</span>
-          <SegBar value={sheet[key] ?? 0} max={100} segments={16} thin color={meta.color} glow={`${meta.color}55`} />
-          <span className="num">{sheet[key] ?? 0}</span>
+    <dl className="stats">
+      {STATS.map(([key, name]) => (
+        <div key={key}>
+          <dt>{name}</dt>
+          <dd>{sheet[key] ?? 0}</dd>
+          <Bar value={sheet[key] ?? 0} max={100} label={name} />
         </div>
       ))}
-    </div>
+    </dl>
   )
 }
 
-// Floating +XP / damage numbers (universal RPG feedback code)
+// Gains and damage, floating up from the button that caused them
 let floatSeq = 0
 export function useFloaters() {
   const [floaters, setFloaters] = useState([])
   const spawn = (text, { dmg = false, x = 50, y = 40 } = {}) => {
     const id = ++floatSeq
     setFloaters((f) => [...f, { id, text, dmg, x, y }])
-    setTimeout(() => setFloaters((f) => f.filter((i) => i.id !== id)), 950)
+    setTimeout(() => setFloaters((f) => f.filter((i) => i.id !== id)), 1700)
   }
   const layer = (
-    <div className="float-layer">
+    <div className="float-layer" aria-live="polite">
       {floaters.map((f) => (
         <span key={f.id} className={`float-xp${f.dmg ? ' dmg' : ''}`} style={{ left: `${f.x}%`, top: `${f.y}%` }}>
           {f.text}
@@ -102,57 +145,44 @@ export function useFloaters() {
   return [layer, spawn]
 }
 
-export function LevelUpModal({ level, onClose }) {
-  const particles = Array.from({ length: 26 }, (_, i) => {
-    const angle = (i / 26) * Math.PI * 2
-    const dist = 90 + (i % 5) * 26
-    return (
-      <span key={i} className="particle" style={{
-        left: '50%', top: '42%',
-        '--dx': `${Math.cos(angle) * dist}px`,
-        '--dy': `${Math.sin(angle) * dist}px`,
-        background: i % 3 === 0 ? '#3ee6c1' : i % 3 === 1 ? '#ffd166' : '#8f7bff',
-        animationDelay: `${(i % 4) * 60}ms`,
-      }} />
-    )
-  })
+export function LevelUpModal({ level, rank, onClose }) {
+  const ref = useRef(null)
+  useEffect(() => { ref.current?.focus() }, [])
   return (
-    <div className="overlay" onClick={onClose} role="dialog" aria-label="Niveau supérieur">
-      <div className="levelup-card">
-        {particles}
-        <div className="levelup-title">LEVEL UP!</div>
-        <div className="levelup-num"><RollingNumber target={level} /></div>
-        <div style={{ color: 'var(--ink-dim)', fontSize: 13 }}>
-          Ton palier monte — un nouveau boss t'attend dans les Quêtes.
-        </div>
-        <div style={{ marginTop: 18, fontFamily: 'var(--px)', fontSize: 9, color: 'var(--ink-dim)' }}>
-          TAPER POUR CONTINUER
+    <div className="overlay" role="dialog" aria-modal="true" aria-label={`Niveau ${level} atteint`}
+      onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}>
+      <div className="levelup" style={{ backgroundImage: `url(${SCENES.summit})` }}>
+        <div className="levelup-body">
+          <p>Niveau</p>
+          <div className="levelup-num">{level}</div>
+          <h2>{rank?.name}</h2>
+          <p>
+            {rank?.next
+              ? `Prochain rang : ${rank.next}, au niveau ${rank.nextLevel}.`
+              : 'Tu as atteint le dernier rang de ta classe.'}
+          </p>
+          <button ref={ref} className="btn" onClick={onClose}>Continuer</button>
         </div>
       </div>
     </div>
   )
 }
 
-export function RollingNumber({ target, duration = 900 }) {
-  const v = useTween(target, duration)
-  return <>{Math.round(v)}</>
-}
-
 const TABS = [
-  { id: 'tavern', icon: '🍺', label: 'TAVERNE' },
-  { id: 'hero', icon: '🛡️', label: 'HÉROS' },
-  { id: 'map', icon: '🗺️', label: 'CARTE' },
-  { id: 'quests', icon: '🐉', label: 'QUÊTES' },
-  { id: 'journal', icon: '📜', label: 'JOURNAL' },
+  { id: 'refuge', Icon: House, label: 'Refuge' },
+  { id: 'hero', Icon: PawPrint, label: 'Totem' },
+  { id: 'map', Icon: MapIcon, label: 'Carte' },
+  { id: 'quests', Icon: Swords, label: 'Défis' },
+  { id: 'journal', Icon: BookOpen, label: 'Carnet' },
 ]
 
 export function TabBar({ active, onChange }) {
   return (
-    <nav className="tab-bar">
-      {TABS.map((t) => (
-        <button key={t.id} className={active === t.id ? 'active' : ''} onClick={() => onChange(t.id)}>
-          <span className="ticon">{t.icon}</span>
-          <span className="tlabel">{t.label}</span>
+    <nav className="tab-bar" aria-label="Navigation principale">
+      {TABS.map(({ id, Icon, label }) => (
+        <button key={id} data-tab={id} aria-current={active === id ? 'page' : undefined} onClick={() => onChange(id)}>
+          <Icon size={22} strokeWidth={active === id ? 2.2 : 1.7} aria-hidden="true" />
+          <span>{label}</span>
         </button>
       ))}
     </nav>

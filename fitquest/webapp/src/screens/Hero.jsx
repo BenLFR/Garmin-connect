@@ -1,11 +1,9 @@
-// Héros — RPG character sheet (Game UI Database codes: segmented stat bars,
-// big central sprite, trophies) + cosmetic collection (equip/unequip).
+// Totem — class painting, ranks, attributes and the collection.
 import { useState } from 'react'
+import { Lock } from 'lucide-react'
 import { api } from '../api'
-import { StatRows } from '../components.jsx'
-import { HeroSprite, GEAR_MAPS, PixelSprite } from '../sprites.jsx'
-
-const SLOT_ICONS = { title: '📜', halo: '✨', gear: '🗡️' }
+import { StatRows, fmt } from '../components.jsx'
+import { Patch, classArt } from '../art.jsx'
 
 export function equippedVisuals(cosmetics) {
   const items = cosmetics?.items || []
@@ -18,31 +16,21 @@ export function equippedVisuals(cosmetics) {
   }
 }
 
-function CollectionItem({ item, equipped, busy, onToggle }) {
+const SLOTS = [['gear', 'Écussons'], ['halo', 'Lumières'], ['title', 'Titres']]
+
+function Item({ item, equipped, busy, onToggle }) {
   const locked = !item.unlocked
   return (
-    <div
-      className="trophy"
-      onClick={() => !locked && !busy && onToggle(item)}
-      style={{
-        cursor: locked ? 'default' : 'pointer',
-        opacity: locked ? 0.35 : 1,
-        outline: equipped ? '2px solid var(--gold)' : 'none',
-        width: 88,
-      }}
-      title={locked ? item.unlockLabel : equipped ? 'Équipé — clique pour retirer' : 'Clique pour équiper'}
+    <button
+      className={`item item-${item.slot}`} disabled={locked || busy} aria-pressed={equipped}
+      onClick={() => onToggle(item)}
     >
-      {item.slot === 'gear' && GEAR_MAPS[item.id] ? (
-        <PixelSprite map={GEAR_MAPS[item.id].map} palette={GEAR_MAPS[item.id].palette} size={40} idle={false} />
-      ) : item.slot === 'halo' ? (
-        <span style={{ fontSize: 20, textShadow: `0 0 10px ${item.color}` }}>✨</span>
-      ) : (
-        <span style={{ fontSize: 20 }}>📜</span>
-      )}
-      <div className="tcap" style={{ color: equipped ? 'var(--gold)' : undefined }}>
-        {locked ? `🔒 ${item.unlockLabel}` : item.name}
-      </div>
-    </div>
+      {item.slot === 'gear' && <Patch id={item.id} size={72} locked={locked} />}
+      {item.slot === 'halo' && <span className="swatch" style={{ '--c': item.color }} />}
+      <span className="item-name">{item.name}</span>
+      {locked && <small><Lock size={11} aria-hidden="true" /> {item.unlockLabel}</small>}
+      {equipped && <small>Porté</small>}
+    </button>
   )
 }
 
@@ -65,76 +53,64 @@ export default function Hero({ state, onState }) {
     }
   }
 
-  const unlockedCount = (cosmetics?.items || []).filter((i) => i.unlocked).length
-
   return (
-    <div className="screen stack">
-      <div className="px-panel" style={{ textAlign: 'center', paddingTop: 24 }}>
-        <HeroSprite
-          playerClass={player.class} size={128} gear={visuals.gear}
-          halo={visuals.haloColor ? `${visuals.haloColor}88` : `${player.classColor}66`}
-        />
-        <div className="font-px" style={{ fontSize: 14, marginTop: 14 }}>{player.name}</div>
-        {visuals.title && (
-          <div style={{ color: 'var(--gold)', fontSize: 11, marginTop: 6, letterSpacing: 1 }}>
-            « {visuals.title} »
-          </div>
-        )}
-        <div style={{ color: player.classColor, fontSize: 12, marginTop: 6, textTransform: 'uppercase', letterSpacing: 2 }}>
-          {player.className} niv. {level.level}
+    <>
+      <header className="hero tall" style={{ '--light': visuals.haloColor || 'transparent' }}>
+        <div className={`hero-art art-${player.class}`} style={{ backgroundImage: `url(${classArt(player.class)})` }} />
+        <div className="hero-text">
+          {visuals.gear && <Patch id={visuals.gear} size={58} />}
+          <h1>{player.className}</h1>
+          <p>{player.tagline}</p>
         </div>
-        <div style={{ color: 'var(--ink-dim)', fontSize: 11, marginTop: 6 }}>
-          {level.totalXp.toLocaleString('fr-FR')} XP au total
-        </div>
-      </div>
+      </header>
 
-      <div className="px-panel">
-        <h2 className="px" style={{ marginBottom: 14 }}>Attributs</h2>
-        <StatRows sheet={characterSheet} />
-        <p style={{ fontSize: 11, color: 'var(--ink-dim)', marginTop: 14, lineHeight: 1.5 }}>
-          Recalculés chaque nuit depuis tes vraies données Garmin.
-          La <b style={{ color: 'var(--neon-vital)' }}>VITALITÉ</b> monte quand tu dors et récupères —
-          elle amplifie tes dégâts contre les boss.
+      <div className="body">
+        <p className="lead">
+          {player.archetype}. {player.terrain}.<br />
+          XP ×1,5 sur : {player.favors}.
         </p>
-      </div>
 
-      {cosmetics && (
-        <div className="px-panel">
-          <h2 className="px" style={{ marginBottom: 12 }}>
-            Collection {unlockedCount}/{cosmetics.items.length}
-          </h2>
-          {['title', 'halo', 'gear'].map((slot) => (
-            <div key={slot} style={{ marginBottom: 10 }}>
-              <div style={{ fontSize: 10, color: 'var(--ink-dim)', letterSpacing: 2, marginBottom: 6 }}>
-                {SLOT_ICONS[slot]} {slot === 'title' ? 'TITRES' : slot === 'halo' ? 'HALOS' : 'ÉQUIPEMENT'}
-              </div>
-              <div className="trophy-grid">
-                {cosmetics.items.filter((i) => i.slot === slot).map((item) => (
-                  <CollectionItem
-                    key={item.id} item={item} busy={busy}
-                    equipped={equipped[item.slot] === item.id}
-                    onToggle={toggle}
-                  />
+        <section>
+          <h2>Rang</h2>
+          <ol className="ranks">
+            {player.ranks.map((r, i) => (
+              <li key={r.name} className={i < player.rank.index ? 'past' : i === player.rank.index ? 'now' : ''}
+                aria-current={i === player.rank.index ? 'step' : undefined}>
+                <b>{r.name}</b><small>Niveau {r.level}</small>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section>
+          <h2>Attributs</h2>
+          <StatRows sheet={characterSheet} />
+          <p className="hint">Calculés sur tes vraies données. La vitalité monte quand tu récupères, et renforce tes dégâts.</p>
+        </section>
+
+        {cosmetics && SLOTS.map(([slot, title]) => {
+          const items = cosmetics.items.filter((i) => i.slot === slot)
+          return (
+            <section key={slot}>
+              <h2>{title} <small>{items.filter((i) => i.unlocked).length} sur {items.length}</small></h2>
+              <div className={`items items-${slot}`}>
+                {items.map((item) => (
+                  <Item key={item.id} item={item} busy={busy} equipped={equipped[slot] === item.id} onToggle={toggle} />
                 ))}
               </div>
-            </div>
-          ))}
-          <p style={{ fontSize: 11, color: 'var(--ink-dim)', marginTop: 6, lineHeight: 1.5 }}>
-            Le butin se gagne aux niveaux, aux boss et aux quêtes — jamais au volume :
-            aucune séance monstre ne débloque quoi que ce soit.
-          </p>
-        </div>
-      )}
+            </section>
+          )
+        })}
 
-      <div className="px-panel">
-        <h2 className="px" style={{ marginBottom: 12 }}>Hauts faits</h2>
-        <div className="trophy-grid">
-          <div className="trophy">🏆<div className="tcap">{prCount} records</div></div>
-          <div className="trophy">🔥<div className="tcap">{weekStreak} semaines</div></div>
-          <div className="trophy">⭐<div className="tcap">niveau {level.level}</div></div>
-          {cosmetics && <div className="trophy">⚔️<div className="tcap">{cosmetics.counters.bossKills} boss</div></div>}
-        </div>
+        <section>
+          <h2>Parcours</h2>
+          <dl className="figures">
+            <div><dd>{fmt(level.totalXp)}</dd><dt>XP au total</dt></div>
+            <div><dd>{prCount}</dd><dt>Records</dt></div>
+            <div><dd>{cosmetics ? cosmetics.counters.bossKills : weekStreak}</dd><dt>{cosmetics ? 'Boss vaincus' : 'Semaines tenues'}</dt></div>
+          </dl>
+        </section>
       </div>
-    </div>
+    </>
   )
 }

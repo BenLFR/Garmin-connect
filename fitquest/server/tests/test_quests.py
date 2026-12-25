@@ -17,17 +17,17 @@ def _monday() -> date:
 # -- weekly quests ------------------------------------------------------------
 
 def test_weekly_quests_are_three_and_deterministic():
-    a = quests.weekly_quests("rodeur")
-    b = quests.weekly_quests("rodeur")
+    a = quests.weekly_quests("loup")
+    b = quests.weekly_quests("loup")
     assert len(a) == 3 and a == b  # same week → same quests
-    assert a[-1]["id"] == "c_rodeur"  # one is always class-flavored
+    assert a[-1]["id"] == "c_loup"  # one is always class-flavored
 
 
 def test_quests_rotate_between_weeks():
     d1 = date(2026, 6, 1)
     d2 = date(2026, 6, 8)
     assert quests.week_key(d1) != quests.week_key(d2)
-    ids = lambda d: [q["id"] for q in quests.weekly_quests("rodeur", d)]
+    ids = lambda d: [q["id"] for q in quests.weekly_quests("loup", d)]
     # rotation over several weeks must produce at least one differing set
     assert any(ids(d1) != ids(d1 + timedelta(weeks=k)) for k in range(1, 5))
 
@@ -43,13 +43,13 @@ def test_quest_progress_counts_only_current_week():
     qs = quests.quest_progress(
         [{"id": "g_sessions3", "label": "", "metric": "sessions", "target": 3, "rewardXp": 1},
          {"id": "g_load400", "label": "", "metric": "load", "target": 400, "rewardXp": 1},
-         {"id": "c_rodeur", "label": "", "metric": "class_minutes", "target": 120, "rewardXp": 1}],
-        history, "rodeur",
+         {"id": "c_loup", "label": "", "metric": "class_minutes", "target": 120, "rewardXp": 1}],
+        history, "loup",
     )
     by_id = {q["id"]: q for q in qs}
     assert by_id["g_sessions3"]["progress"] == 1  # the 2020 activity is ignored
     assert by_id["g_load400"]["progress"] == 100
-    assert by_id["c_rodeur"]["progress"] == 70
+    assert by_id["c_loup"]["progress"] == 70
 
 
 def test_completed_quest_is_flagged_done():
@@ -60,7 +60,7 @@ def test_completed_quest_is_flagged_done():
     qs = quests.quest_progress(
         [{"id": "g_long60", "label": "", "metric": "long_session_min",
           "target": 60, "rewardXp": 1}],
-        history, "rodeur",
+        history, "loup",
     )
     assert qs[0]["done"] and qs[0]["progress"] == 60  # progress is capped
 
@@ -68,18 +68,18 @@ def test_completed_quest_is_flagged_done():
 # -- guild / diversity ----------------------------------------------------------
 
 def test_diversity_bonus_caps_at_20_percent():
-    assert quests.diversity_bonus(["rodeur"]) == 1.0
-    assert quests.diversity_bonus(["rodeur", "assassin"]) == 1.05
+    assert quests.diversity_bonus(["loup"]) == 1.0
+    assert quests.diversity_bonus(["loup", "faucon"]) == 1.05
     assert quests.diversity_bonus(
-        ["rodeur", "assassin", "guerrier", "paladin", "voyageur", "rodeur"]
+        ["loup", "faucon", "ours", "bouquetin", "renard", "loup"]
     ) == 1.20
 
 
 def test_guild_complements_player_class():
-    guild = quests.spawn_guild("rodeur")
+    guild = quests.spawn_guild("loup")
     assert len(guild["members"]) == 4
     # NPCs are picked to diversify: player's own class comes last in the pool
-    assert sum(1 for m in guild["members"] if m["class"] == "rodeur") <= 1
+    assert sum(1 for m in guild["members"] if m["class"] == "loup") <= 1
 
 
 # -- world boss ------------------------------------------------------------------
@@ -93,7 +93,7 @@ def test_world_boss_scales_with_party_and_tier():
 
 
 def test_npc_damage_accumulates_over_missed_days():
-    guild = quests.spawn_guild("rodeur")
+    guild = quests.spawn_guild("loup")
     none = quests.npc_daily_damage(guild, 0, 400, seed=1)
     week = quests.npc_daily_damage(guild, 7, 400, seed=1)
     assert none == []
@@ -104,8 +104,8 @@ def test_npc_damage_accumulates_over_missed_days():
 # -- geo quests (world map) -----------------------------------------------------
 
 def test_geo_quest_appended_when_map_has_data():
-    without = quests.weekly_quests("rodeur")
-    with_geo = quests.weekly_quests("rodeur", with_geo=True)
+    without = quests.weekly_quests("loup")
+    with_geo = quests.weekly_quests("loup", with_geo=True)
     assert len(without) == 3          # historical draws untouched
     assert len(with_geo) == 4
     assert with_geo[:3] == without    # the 3 originals are identical
@@ -115,8 +115,8 @@ def test_geo_quest_appended_when_map_has_data():
 def test_quest_progress_uses_extra_values():
     geo_quest = {"id": "q_geo5", "label": "x", "metric": "new_hexes",
                  "target": 5, "rewardXp": 200}
-    done = quests.quest_progress([geo_quest], [], "rodeur",
+    done = quests.quest_progress([geo_quest], [], "loup",
                                  extra_values={"new_hexes": 7})
     assert done[0]["progress"] == 5 and done[0]["done"] is True
-    idle = quests.quest_progress([geo_quest], [], "rodeur")
+    idle = quests.quest_progress([geo_quest], [], "loup")
     assert idle[0]["progress"] == 0 and idle[0]["done"] is False

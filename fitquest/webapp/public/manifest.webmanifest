@@ -1,12 +1,12 @@
 {
   "name": "FitQuest — Ton corps est ton personnage",
   "short_name": "FitQuest",
-  "description": "RPG pixel-art par-dessus tes données Garmin : chaque séance rapporte de l'XP.",
+  "description": "Cours, lève la brume autour de chez toi et fais grandir ton animal totem.",
   "lang": "fr",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0b0e1a",
-  "theme_color": "#0b0e1a",
+  "background_color": "#0f1a22",
+  "theme_color": "#0f1a22",
   "icons": [
     { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },

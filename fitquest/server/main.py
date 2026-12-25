@@ -92,9 +92,31 @@ def _require_state() -> Dict[str, Any]:
     st = store.load()
     if st is None:
         raise HTTPException(status_code=409, detail="onboarding_required")
-    if _ensure_phase2(st):
+    migrated = _migrate_classes(st)
+    if _ensure_phase2(st) or migrated:
         store.save(st)
     return st
+
+
+def _migrate_classes(st: Dict[str, Any]) -> bool:
+    """Rename pre-totem classes in a saved profile (player, guild, and the
+    claimed class quests, so no reward can be collected twice)."""
+    legacy = engine.LEGACY_CLASSES
+    changed = False
+    if st.get("class") in legacy:
+        st["class"] = legacy[st["class"]]
+        changed = True
+    for member in (st.get("guild") or {}).get("members", []):
+        if member["class"] in legacy:
+            member["class"] = legacy[member["class"]]
+            changed = True
+    for week, ids in st.get("claimedQuests", {}).items():
+        renamed = [f"c_{legacy[i[2:]]}" if i.startswith("c_") and i[2:] in legacy
+                   else i for i in ids]
+        if renamed != ids:
+            st["claimedQuests"][week] = renamed
+            changed = True
+    return changed
 
 
 def _ensure_phase2(st: Dict[str, Any]) -> bool:
@@ -174,6 +196,12 @@ def _full_state_payload(st: Dict[str, Any]) -> Dict[str, Any]:
             "className": cls["name"],
             "classColor": cls["color"],
             "archetype": cls["archetype"],
+            "terrain": cls["terrain"],
+            "tagline": cls["tagline"],
+            "favors": cls["favors"],
+            "rank": engine.class_rank(st["class"], level["level"]),
+            "ranks": [{"name": n, "level": lvl}
+                      for n, lvl in zip(cls["ranks"], engine.RANK_LEVELS)],
             "mode": st["mode"],
         },
         "level": level,

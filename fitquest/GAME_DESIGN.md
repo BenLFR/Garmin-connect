@@ -1,7 +1,7 @@
 # FitQuest — Game Design Document
 
 > RPG de fitness par-dessus les données Garmin Connect : **faire du sport = jouer**.
-> Esthétique : **pixel art fantasy, dark mode, néons**. Boucle validée : solo XP + niveaux,
+> Esthétique : **montagne peinte à la gouache**, voir [`DESIGN_SYSTEM.md`](DESIGN_SYSTEM.md). Boucle validée : solo XP + niveaux,
 > effort relatif, guildes mixtes en phase 2.
 
 ---
@@ -24,13 +24,23 @@ Conséquences de design :
 Choisies à la première connexion, **recommandées d'après l'historique Garmin**
 (analyse des 4 dernières semaines). Respec possible 1×/saison.
 
-| Classe | Archétype | XP favorisée | Signaux Garmin |
-|--------|-----------|--------------|----------------|
-| **Rôdeur** | Endurance — le marathonien infatigable | Volume aérobie, longues sorties, zones basses tenues | Endurance Score, temps Z2-Z3, distance hebdo |
-| **Assassin** | Sprint — explosif, létal sur la courte | Intervalles, pics d'intensité, puissance max | VO2max, Anaerobic TE, vitesse max |
-| **Guerrier** | Force — le tank | Musculation, charge, reps | Strength activities, muscle load |
-| **Paladin** | Grimpeur — dompteur de montagnes | Dénivelé, côtes | Hill Score, total ascent, étages |
-| **Voyageur** | Explorateur — le nomade | Variété d'activités, nouveaux lieux | Types d'activités uniques, GPS |
+Cinq animaux totems. Chacun a son terrain et son heure du jour, et donne ses
+couleurs à toute l'app.
+
+| Classe | Archétype | Terrain | XP favorisée (×1,5) | Signaux |
+|--------|-----------|---------|---------------------|---------|
+| **Loup** | Endurance : il ne court pas vite, il ne s'arrête pas | Forêt boréale, à l'aube | Volume aérobie, longues sorties | Durée et part d'aérobie |
+| **Faucon** | Vitesse : une seconde d'élan, et il est déjà passé | Falaises, avant l'orage | Intervalles, pics d'intensité | Anaerobic TE |
+| **Ours** | Force : la montagne pousse, il pousse plus fort | Gorges et torrents, en fin de jour | Musculation, charge | Séances de renforcement |
+| **Bouquetin** | Ascension : là où le sentier finit, il commence | Arêtes et névés, plein soleil | Dénivelé, côtes | Dénivelé positif |
+| **Renard** | Exploration : jamais deux fois le même chemin | Landes d'automne, au crépuscule | Variété, découverte | Types d'activités différents |
+
+**Rangs** : le nom de l'animal grandit aux niveaux 1, 5, 10 et 20 (Louveteau,
+Coureur de meute, Loup gris, Loup blanc). C'est un titre, sans aucun bonus.
+
+**Anciens profils** : Rôdeur, Assassin, Guerrier, Paladin et Voyageur
+deviennent Loup, Faucon, Ours, Bouquetin et Renard au premier chargement ; XP,
+niveau et défis déjà réclamés sont conservés.
 
 **Règle clé** : la classe accélère l'XP dans son domaine (×1.5) mais l'XP hors-classe
 reste à ×1.0 — le cross-training n'est jamais puni.
@@ -119,8 +129,8 @@ de sécurité issues de l'audit :
   augmentent le risque de blessure de 52-64 %, BJSM 2025). Aucune séance
   héroïque ne tue un boss d'un coup.
 
-- Boss Rôdeur : « tiens la Z3 pendant 45 min » / « +10 % vs ta plus longue sortie du mois »
-- Boss Assassin : « nouveau PR sur 1 km » / « X watts pendant 30 s »
+- Idée pour un boss de Loup : « tiens la Z3 pendant 45 min » / « +10 % vs ta plus longue sortie du mois »
+- Idée pour un boss de Faucon : « nouveau PR sur 1 km » / « X watts pendant 30 s »
 - **World boss** (guilde) : barre de vie collective = somme des loads de la guilde
   sur la semaine — le moment MMO.
 

@@ -6,9 +6,9 @@ rebuilt to avoid). Unlock conditions are LEVEL, BOSS KILLS, WORLD-BOSS
 TIER and QUESTS CLAIMED only — all of them process/consistency proxies.
 
 Slots:
-- title: shown under the hero's name
-- halo:  glow color around the sprite (overrides the class glow)
-- gear:  16x16 pixel overlay rendered on top of the hero sprite
+- title: shown under the player's name
+- halo:  colour of the light on the class artwork (overrides the class one)
+- gear:  embroidered patch worn on the player card
 """
 
 from __future__ import annotations
@@ -20,33 +20,33 @@ SLOTS = ("title", "halo", "gear")
 
 ITEMS: List[Dict[str, Any]] = [
     # -- titles (level & quest milestones) -----------------------------------
-    {"id": "t_novice", "slot": "title", "name": "Novice de la Taverne",
+    {"id": "t_novice", "slot": "title", "name": "Pensionnaire du refuge",
      "unlock": {"type": "level", "value": 2}},
-    {"id": "t_eveille", "slot": "title", "name": "Éveillé",
+    {"id": "t_eveille", "slot": "title", "name": "Lève-tôt",
      "unlock": {"type": "level", "value": 5}},
-    {"id": "t_vaillant", "slot": "title", "name": "Vaillant",
+    {"id": "t_vaillant", "slot": "title", "name": "Tient la distance",
      "unlock": {"type": "level", "value": 10}},
     {"id": "t_legende", "slot": "title", "name": "Légende locale",
      "unlock": {"type": "level", "value": 16}},
-    {"id": "t_queteur", "slot": "title", "name": "Quêteur assermenté",
+    {"id": "t_queteur", "slot": "title", "name": "Tenu parole",
      "unlock": {"type": "questsClaimed", "value": 10}},
-    # -- halos ----------------------------------------------------------------
-    {"id": "h_teal", "slot": "halo", "name": "Halo d'aube", "color": "#3ee6c1",
+    # -- halos (light) ----------------------------------------------------------------
+    {"id": "h_teal", "slot": "halo", "name": "Lumière d'aube", "color": "#ffb3a0",
      "unlock": {"type": "level", "value": 6}},
-    {"id": "h_gold", "slot": "halo", "name": "Halo doré", "color": "#ffd166",
+    {"id": "h_gold", "slot": "halo", "name": "Heure dorée", "color": "#ffcf6b",
      "unlock": {"type": "level", "value": 12}},
-    {"id": "h_crimson", "slot": "halo", "name": "Halo sanglant", "color": "#ff4d8f",
+    {"id": "h_crimson", "slot": "halo", "name": "Embrasement", "color": "#ff6b4a",
      "unlock": {"type": "bossKills", "value": 5}},
-    # -- gear (pixel overlays, maps live in webapp/src/sprites.jsx) -----------
-    {"id": "g_bandeau", "slot": "gear", "name": "Bandeau du disciple",
+    # -- gear (patches, drawn in webapp/src/art.jsx) ---------------------------
+    {"id": "g_bandeau", "slot": "gear", "name": "Sentier",
      "unlock": {"type": "level", "value": 4}},
-    {"id": "g_epee", "slot": "gear", "name": "Épée du premier boss",
+    {"id": "g_epee", "slot": "gear", "name": "Première victoire",
      "unlock": {"type": "bossKills", "value": 1}},
-    {"id": "g_bouclier", "slot": "gear", "name": "Bouclier du triple",
+    {"id": "g_bouclier", "slot": "gear", "name": "Trois victoires",
      "unlock": {"type": "bossKills", "value": 3}},
-    {"id": "g_couronne", "slot": "gear", "name": "Couronne du sommet",
+    {"id": "g_couronne", "slot": "gear", "name": "Sommet",
      "unlock": {"type": "level", "value": 18}},
-    {"id": "g_aile", "slot": "gear", "name": "Ailes de raid",
+    {"id": "g_aile", "slot": "gear", "name": "Cordée",
      "unlock": {"type": "worldBossTier", "value": 2}},
 ]
 
@@ -54,9 +54,9 @@ _BY_ID = {item["id"]: item for item in ITEMS}
 
 UNLOCK_LABELS = {
     "level": "Niveau {value}",
-    "bossKills": "{value} boss vaincu(s)",
-    "worldBossTier": "Raid de palier {value}",
-    "questsClaimed": "{value} quêtes accomplies",
+    "bossKills": "{value} boss",
+    "worldBossTier": "Expédition {value}",
+    "questsClaimed": "{value} défis tenus",
 }
 
 

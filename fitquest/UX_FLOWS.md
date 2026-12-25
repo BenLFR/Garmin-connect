@@ -1,102 +1,67 @@
-# FitQuest — Écrans & Parcours utilisateurs
+# FitQuest : écrans et parcours
 
-Parcours conçus d'après les patterns éprouvés des bibliothèques de référence :
+## 1. Première ouverture
 
-- **Mobbin / PageFlows** — flux d'onboarding et architecture d'apps fitness
-  (Nike Run Club, Strava) et gamifiées (Duolingo).
-- **Dribbble / Behance** — direction artistique : dark mode, néons, flat sportif.
-- **Game UI Database** — codes UI de jeux vidéo : barres d'XP, feuilles de stats,
-  pop-ups de succès, barres de vie de boss.
-- **Figma Community** — logique de composants modulaires réutilisables.
-
----
-
-## 1. Onboarding (pattern Duolingo : investir AVANT de demander)
-
-Leçon Mobbin/Duolingo : les meilleurs onboardings font *vivre le produit*
-avant tout engagement. Ici, le "aha moment" est la **recommandation de classe
-personnalisée** : le jeu te connaît déjà.
+Le joueur découvre qui il est dans le jeu avant de s'engager à quoi que ce
+soit : le moment fort est la révélation de sa classe, lue dans ses propres
+sorties. Une peinture et une décision par écran.
 
 ```
-[S0 Splash]      Logo pixel + tagline. Auto-transition (800 ms).
-    ↓
-[S1 Bienvenue]   Pitch en 1 écran : « Ton corps est ton personnage. »
-    ↓             CTA unique (pattern NRC : 1 action par écran).
-[S2 Connexion]   Deux portes : « Connecter Garmin » / « Mode démo » (essai
-    ↓             sans friction — pattern PageFlows "try before signup").
-[S3 Analyse]     Écran de "scan" animé : on lit les 4 dernières semaines.
-    ↓             (progress bar pixel — le temps d'attente devient du jeu)
-[S4 Révélation]  « D'après tes données, tu es à 72 % un RÔDEUR. »
-    ↓             Carrousel des 5 classes, la recommandée pré-sélectionnée,
-    ↓             stats d'affinité par classe (pattern "personality quiz result").
-[S5 Confirmation] Fiche de la classe choisie + « Commencer l'aventure ».
-    ↓
-[Dashboard]
+Accueil        « Derrière chez toi, il y a un monde que tu n'as pas encore couru. »
+   ↓
+Connexion      Garmin, Strava, ou essayer sans compte
+   ↓
+Lecture        « On suit tes traces… » (4 dernières semaines)
+   ↓
+Révélation     « Tu es Loup à 51 % » : les 5 animaux côte à côte, le sien choisi
+   ↓           d'avance, les autres à un geste
+Nom            l'animal en grand, ce qu'il favorise, « Partir »
+   ↓
+Refuge
 ```
 
-Règles reprises de Mobbin :
-- 1 idée par écran, CTA unique en bas, zone de pouce.
-- Progression visible (dots) — jamais plus de 5 étapes.
-- Le choix n'est pas bloquant (respec 1×/saison, annoncé dès S4 → réduit
-  l'anxiété de décision).
+La couleur de l'écran suit l'animal affiché : on essaie chaque classe comme
+on essaierait un vêtement. Aucun choix n'est verrouillé avant « Partir ».
 
-## 2. Architecture de l'app (pattern Strava/NRC : 4 onglets max)
+## 2. Les cinq onglets
 
-```
-┌────────────────────────────────────────────┐
-│  [Taverne]  [Héros]  [Quêtes]  [Journal]   │  ← tab bar pixel, 4 onglets
-└────────────────────────────────────────────┘
-```
+| Onglet | Question à laquelle il répond | Contenu |
+|--------|-------------------------------|---------|
+| **Refuge** | Où j'en suis, qu'est-ce que je fais ? | niveau et crête d'XP, synchroniser, énergie du jour, dernière séance, boss, semaine |
+| **Totem** | Qui je deviens ? | classe, rangs, attributs, écussons, lumières et titres, parcours |
+| **Carte** | Où aller ? | la vraie carte sous la brume, balises de la semaine |
+| **Défis** | Qu'est-ce que je peux gagner cette semaine ? | boss, trois défis et celui de la classe, expédition de la compagnie |
+| **Carnet** | Qu'est-ce que j'ai fait, et pourquoi ce gain ? | séances par semaine avec le détail du calcul d'XP |
 
-| Onglet | Rôle | Références |
-|--------|------|------------|
-| **Taverne** (home) | XP bar, niveau, streak, readiness, dernière activité, CTA sync | NRC home (état du jour au centre), Duolingo (streak flame) |
-| **Héros** | Feuille de perso : avatar pixel, 5 stats, records | Game UI Database : character sheet RPG (barres segmentées + valeurs) |
-| **Quêtes** | Boss de palier avec barre de vie, défis hebdo | Game UI Database : boss HP bar, quest log |
-| **Journal** | Feed des activités avec détail du calcul d'XP | Strava feed, transparence du "pourquoi j'ai gagné ça" |
+## 3. Refuge
 
-## 3. Écran Taverne (home)
+1. La peinture de la classe, le nom, le rang, le niveau.
+2. La crête : l'XP comme une montée vers le niveau suivant.
+3. **Synchroniser**, la seule action dorée.
+4. Énergie, sommeil, semaines tenues. Sous 50 d'énergie, un mot explique que
+   l'XP est réduite et qu'une sortie facile vaut mieux.
+5. Ce que la dernière séance a rapporté, puis le boss et la semaine.
 
-Hiérarchie (pattern NRC : l'état du jour d'abord) :
+## 4. Carte
 
-1. **Header héros** : avatar pixel animé (idle 2 frames), nom, classe, niveau.
-2. **Barre d'XP** : segmentée façon RPG, remplissage animé (ease-out), libellé
-   `1 240 / 2 100 XP → Niv. 8`.
-3. **Rangée de vitaux** : 🔥 streak (pattern Duolingo), ⚡ readiness en jauge
-   d'énergie (le "mana" du perso), 🏅 dernier badge.
-4. **Carte "dernière séance"** : type, load, XP gagnée avec détail du multiplicateur.
-5. **CTA principal** : « Synchroniser » (ou « Simuler une séance » en démo).
+Exploration d'abord : la carte est cachée, elle se lève autour des endroits
+courus. La lisière est entrevue, trois balises par semaine donnent une
+direction. « Mes traces » montre la carte complète et les parcours passés.
 
-## 4. Écran Héros (character sheet)
+Limite connue : les balises sont des zones inexplorées tirées au hasard entre
+2 et 3,5 km, l'app ne cherche pas encore de vrais sentiers.
 
-Codes Game UI Database :
-- Avatar central grand format (sprite 16×16 upscalé, `image-rendering: pixelated`).
-- 5 barres de stats **segmentées** (pas de barres lisses : lisibilité RPG),
-  valeur numérique à droite, delta hebdo (+2 ▲) en vert néon.
-- Emblème de classe + niveau en médaillon.
-- Section « Hauts faits » : records perso = trophées pixel.
+## 5. Boss et passage de niveau
 
-## 5. Écran Quêtes / Boss
+- Le boss occupe l'écran, ses points de vie baissent à chaque séance. Les
+  dégâts d'une seule séance sont plafonnés et l'écran dit pourquoi.
+- Au passage de niveau : un sommet au lever du soleil, le chiffre, le rang et
+  le prochain à atteindre. L'écran attend un geste, jamais un minuteur.
 
-- **Boss du palier** : sprite du boss, nom généré (« Golem des Contreforts »),
-  **barre de vie rouge segmentée** qui descend à chaque séance (le load inflige
-  les dégâts). Pattern raid : dégâts affichés en nombres flottants.
-- Récompense annoncée (XP + badge) — pattern quest log MMO.
-- Défis hebdo secondaires (3 max, rotation lundi).
+## 6. Règles transverses
 
-## 6. Pop-up LEVEL UP (pattern succès Duolingo × RPG)
-
-- Overlay plein écran, fond assombri.
-- Burst de particules pixel (étoiles), sprite du héros qui "flash".
-- `LEVEL UP!` en typographie pixel néon, niveau affiché en compteur animé.
-- Gains listés (stats débloquées, nouveau boss révélé).
-- Dismiss par tap — jamais de timer forcé.
-
-## 7. Feedback & animations (règles transverses)
-
-- Toute XP gagnée apparaît en **nombre flottant** `+247 XP` (code universel RPG).
-- Transitions d'écrans : slide 200 ms ease-out ; jamais > 300 ms.
-- Les barres ne "sautent" jamais : toujours un tween (600 ms ease-out).
-- Respect de `prefers-reduced-motion` : toutes les animations sont dégradables.
-- Dark mode par défaut (Dribbble fitness trend), accents néon : cyan (XP),
-  magenta (boss), ambre (streak), vert (récup).
+- Chaque gain s'envole à l'écran (« +128 XP », « −127 PV »).
+- Les mots disent la chose : « charge », « énergie », « défi », sans jargon de
+  montre ni vocabulaire de jeu à apprendre.
+- Rien d'essentiel ne passe par la couleur seule.
+- Les réglages d'accessibilité « réduire les animations » sont respectés.

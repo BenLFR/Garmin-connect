@@ -33,7 +33,7 @@ OPTIONAL_ACTIVITY_FIELDS = [
     "activityTrainingLoad",   # dégâts de boss (plafonnés anti-spike)
     "aerobicTrainingEffect",  # classification intensité (budget TID)
     "anaerobicTrainingEffect",
-    "elevationGain",          # affinité Paladin
+    "elevationGain",          # affinité Bouquetin
     "activityName",
 ]
 
@@ -75,7 +75,7 @@ def field_coverage_report(api) -> bool:
     print(f"✓ {len(acts)} activités trouvées")
     if not acts:
         print("  (Aucune activité sur 4 semaines : l'onboarding recommandera "
-              "Voyageur — c'est prévu.)")
+              "Renard — c'est prévu.)")
         return True
 
     ok = True
