@@ -1,14 +1,15 @@
-# ⚔️ FitQuest
+# FitQuest
 
-**Ton corps est ton personnage.** RPG pixel-art fantasy par-dessus les données
-Garmin Connect : chaque séance de sport rapporte de l'XP, fait monter de niveau
-et inflige des dégâts au boss du palier.
+**Derrière chez toi, il y a un monde que tu n'as pas encore couru.** Un jeu
+d'aventure par-dessus tes données Garmin ou Strava : chaque sortie lève la brume
+sur la vraie carte, rapporte de l'XP et blesse le boss du palier. Cinq classes,
+cinq animaux : Loup, Faucon, Ours, Bouquetin, Renard.
 
 | Docs | Contenu |
 |------|---------|
 | [`GAME_DESIGN.md`](GAME_DESIGN.md) | règles du jeu : classes, formule d'XP, niveaux, boss, feuille de perso |
 | [`UX_FLOWS.md`](UX_FLOWS.md) | écrans & parcours (patterns Duolingo / NRC / Strava / Game UI Database) |
-| [`DESIGN_SYSTEM.md`](DESIGN_SYSTEM.md) | design system « Néon Grimoire » : tokens, composants, animations |
+| [`DESIGN_SYSTEM.md`](DESIGN_SYSTEM.md) | direction artistique : couleurs par classe, illustrations, typographie, mouvement |
 
 ## Lancer l'app
 
@@ -63,7 +64,7 @@ vers `:8000`).
 ## Tests
 
 ```bash
-cd server && python -m pytest tests/        # règles du moteur (15 tests)
+cd server && python -m pytest tests/        # règles du jeu et API (89 tests)
 cd webapp && node e2e.mjs                   # parcours complet navigateur
 # (e2e.mjs nécessite le serveur lancé sur :8000 et un profil vierge :
 #  curl -X POST localhost:8000/api/reset)
@@ -81,9 +82,11 @@ fitquest/
 │       ├── demo_data.py       provider démo (historique simulé)
 │       ├── garmin_provider.py provider réel (lib garminconnect)
 │       └── state.py           persistance JSON (MVP mono-joueur)
-└── webapp/            React + Vite, pixel art « Néon Grimoire »
+└── webapp/            React + Vite
+    ├── public/art/    illustrations (classes, boss, décors)
     └── src/
-        ├── screens/   Onboarding S0→S5, Taverne, Héros, Quêtes, Journal
-        ├── sprites.jsx     sprites 16×16 (5 classes + boss) en SVG
-        └── components.jsx  XPBar segmentée, LevelUpModal, FloatingXP…
+        ├── art.jsx        couleurs par classe, images, écussons, pictogrammes
+        ├── components.jsx crête d'XP, barres, passage de niveau, onglets
+        └── screens/       Onboarding, Refuge, Hero (Totem), WorldMap (Carte),
+                           Quests (Défis), Journal (Carnet)
 ```

@@ -23,26 +23,26 @@ def _act(minutes=60, a_type="running", anaerobic=0.5, load=100.0):
 def test_xp_is_per_minute_not_per_load():
     """A slow Z1 hour and a hard Z3 hour pay the same: intensity is not
     the currency, time on feet is."""
-    easy = engine.xp_for_activity(_act(60, anaerobic=0.2, load=50), "rodeur")
-    hard = engine.xp_for_activity(_act(60, anaerobic=1.8, load=200), "rodeur")
+    easy = engine.xp_for_activity(_act(60, anaerobic=0.2, load=50), "loup")
+    hard = engine.xp_for_activity(_act(60, anaerobic=1.8, load=200), "loup")
     assert easy.xp == hard.xp == 180  # 60 min × 2 × 1.5 classe
 
 
 def test_class_match_multiplies_xp():
-    on = engine.xp_for_activity(_act(a_type="running"), "rodeur")
-    off = engine.xp_for_activity(_act(a_type="strength_training"), "rodeur")
+    on = engine.xp_for_activity(_act(a_type="running"), "loup")
+    off = engine.xp_for_activity(_act(a_type="strength_training"), "loup")
     assert on.xp == 180 and off.xp == 120
 
 
 def test_pr_earns_no_xp_anymore():
     """PRs push unplanned max efforts — trophy only, no XP field exists."""
-    bd = engine.xp_for_activity(_act(), "rodeur")
+    bd = engine.xp_for_activity(_act(), "loup")
     assert "prBonus" not in bd.as_dict()
 
 
 def test_red_readiness_still_caps_xp():
-    red = engine.xp_for_activity(_act(), "rodeur", readiness=10)
-    green = engine.xp_for_activity(_act(), "rodeur", readiness=80)
+    red = engine.xp_for_activity(_act(), "loup", readiness=10)
+    green = engine.xp_for_activity(_act(), "loup", readiness=80)
     assert red.xp == 54 and green.xp == 180  # ×0.3 vs ×1.0
     assert engine.readiness_cap(30) == 0.7
 
@@ -52,12 +52,12 @@ def test_red_readiness_still_caps_xp():
 def test_intense_work_beyond_20pct_budget_is_discounted():
     week = [_act(240, anaerobic=0.3)]  # 240 easy minutes already done
     within = engine.xp_for_activity(
-        _act(50, a_type="hiit", anaerobic=3.0), "assassin",
+        _act(50, a_type="hiit", anaerobic=3.0), "faucon",
         week_activities=week)
     # 50/290 ≈ 17 % intense → full price
     assert within.tid_factor == 1.0
     over = engine.xp_for_activity(
-        _act(90, a_type="hiit", anaerobic=3.0), "assassin",
+        _act(90, a_type="hiit", anaerobic=3.0), "faucon",
         week_activities=week)
     # 90/330 ≈ 27 % intense → discounted
     assert over.tid_factor == engine.TID_DISCOUNT
@@ -87,7 +87,7 @@ def test_intensity_budget_over_target():
 
 def test_easy_sessions_are_never_discounted():
     week = [_act(30, a_type="hiit", anaerobic=3.0)]
-    bd = engine.xp_for_activity(_act(30, anaerobic=0.2), "rodeur",
+    bd = engine.xp_for_activity(_act(30, anaerobic=0.2), "loup",
                                 week_activities=week)
     assert bd.tid_factor == 1.0
 
@@ -194,11 +194,11 @@ def test_recommendation_is_load_weighted():
         {"activityType": "strength_training", "trainingLoad": 40,
          "elevationGain": 0},
     ]
-    assert engine.recommend_class(acts)["recommended"] == "rodeur"
+    assert engine.recommend_class(acts)["recommended"] == "loup"
 
 
-def test_blank_history_defaults_to_voyageur():
-    assert engine.recommend_class([])["recommended"] == "voyageur"
+def test_blank_history_defaults_to_renard():
+    assert engine.recommend_class([])["recommended"] == "renard"
 
 
 # -- Character sheet ---------------------------------------------------------------

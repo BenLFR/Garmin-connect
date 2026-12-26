@@ -76,7 +76,7 @@ def test_partial_rerun_does_not_complete():
 
 
 def test_segment_quest_joins_geo_pool():
-    qs = quests.weekly_quests("rodeur", with_geo=True, with_segments=True)
+    qs = quests.weekly_quests("loup", with_geo=True, with_segments=True)
     assert len(qs) == 4
     assert qs[3]["metric"] in ("new_hexes", "segments_done")
 

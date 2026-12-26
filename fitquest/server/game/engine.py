@@ -32,61 +32,95 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
 # ---------------------------------------------------------------------------
-# Classes (unchanged: identity/SDT-competence layer, not an intensity driver)
+# Classes — five totem animals (identity/SDT-competence layer, not an
+# intensity driver). Each one owns a terrain and an hour of the day, which
+# is what the artwork shows. `ranks` are display names reached at RANK_LEVELS;
+# they carry no bonus.
 # ---------------------------------------------------------------------------
 
+RANK_LEVELS = (1, 5, 10, 20)
+
 CLASSES: Dict[str, Dict[str, Any]] = {
-    "rodeur": {
-        "name": "Rôdeur",
+    "loup": {
+        "name": "Loup",
         "archetype": "Endurance",
-        "tagline": "Le marathonien infatigable",
-        "color": "#3ee6c1",
+        "tagline": "Il ne court pas vite. Il ne s'arrête pas.",
+        "terrain": "Forêts noyées de brume, à la tombée du jour",
+        "color": "#93abe0",
+        "ranks": ("Louveteau", "Coureur de meute", "Loup gris", "Loup blanc"),
         "activity_types": {
             "running", "trail_running", "cycling", "gravel_cycling",
             "open_water_swimming", "lap_swimming", "hiking", "walking",
         },
-        "favors": "volume aérobie & longues sorties",
+        "favors": "volume aérobie et longues sorties",
     },
-    "assassin": {
-        "name": "Assassin",
-        "archetype": "Sprint",
-        "tagline": "Explosif, létal sur la courte",
-        "color": "#ff4d8f",
+    "faucon": {
+        "name": "Faucon",
+        "archetype": "Vitesse",
+        "tagline": "Une seconde d'élan, et il est déjà passé.",
+        "terrain": "Falaises de calcaire, aux herbes d'automne",
+        "color": "#c4aee8",
+        "ranks": ("Fauconneau", "Crécerelle", "Faucon pèlerin", "Gerfaut"),
         "activity_types": {
             "track_running", "sprint", "hiit", "indoor_cycling", "interval",
         },
-        "favors": "intervalles & pics d'intensité",
+        "favors": "intervalles et pics d'intensité",
     },
-    "guerrier": {
-        "name": "Guerrier",
+    "ours": {
+        "name": "Ours",
         "archetype": "Force",
-        "tagline": "Le tank",
-        "color": "#ffb347",
+        "tagline": "La montagne pousse. Il pousse plus fort.",
+        "terrain": "Canyon de grès rouge, en fin de jour",
+        "color": "#f3915a",
+        "ranks": ("Ourson", "Ours brun", "Grizzly", "Grand Ours"),
         "activity_types": {
             "strength_training", "indoor_cardio", "crossfit", "functional",
         },
-        "favors": "musculation & charge",
+        "favors": "musculation et charge",
     },
-    "paladin": {
-        "name": "Paladin",
-        "archetype": "Grimpeur",
-        "tagline": "Dompteur de montagnes",
-        "color": "#8f7bff",
+    "bouquetin": {
+        "name": "Bouquetin",
+        "archetype": "Ascension",
+        "tagline": "Là où le sentier finit, il commence.",
+        "terrain": "Arêtes et névés, sous un ciel turquoise",
+        "color": "#5cc0cb",
+        "ranks": ("Cabri", "Éterlou", "Bouquetin", "Seigneur des arêtes"),
         "activity_types": {
             "mountaineering", "trail_running", "hiking", "stair_climbing",
             "mountain_biking",
         },
-        "favors": "dénivelé & côtes",
+        "favors": "dénivelé et côtes",
     },
-    "voyageur": {
-        "name": "Voyageur",
-        "archetype": "Explorateur",
-        "tagline": "Le nomade",
-        "color": "#ffd166",
+    "renard": {
+        "name": "Renard",
+        "archetype": "Exploration",
+        "tagline": "Il ne prend jamais deux fois le même chemin.",
+        "terrain": "Dunes orange, quand la lune se lève",
+        "color": "#e2ab26",
+        "ranks": ("Renardeau", "Renard roux", "Renard argenté", "Renard polaire"),
         "activity_types": set(),
-        "favors": "variété d'activités & découverte",
+        "favors": "variété d'activités et découverte",
     },
 }
+
+# Profiles saved before the totem classes keep their history, XP and quests.
+LEGACY_CLASSES = {
+    "rodeur": "loup", "assassin": "faucon", "guerrier": "ours",
+    "paladin": "bouquetin", "voyageur": "renard",
+}
+
+
+def class_rank(player_class: str, level: int) -> Dict[str, Any]:
+    """Display rank for a level, plus the next one to look forward to."""
+    ranks = CLASSES[player_class]["ranks"]
+    index = max(i for i, lvl in enumerate(RANK_LEVELS) if max(level, 1) >= lvl)
+    has_next = index + 1 < len(ranks)
+    return {
+        "name": ranks[index],
+        "index": index,
+        "next": ranks[index + 1] if has_next else None,
+        "nextLevel": RANK_LEVELS[index + 1] if has_next else None,
+    }
 
 CLASS_MULTIPLIER = 1.5
 
@@ -187,7 +221,7 @@ def matches_class(player_class: str, activity_type: str,
     cls = CLASSES.get(player_class)
     if cls is None:
         return False
-    if player_class == "voyageur":
+    if player_class == "renard":
         return is_new_activity_type
     return activity_type in cls["activity_types"]
 
@@ -319,16 +353,16 @@ def recommend_class(activities: List[Dict[str, Any]]) -> Dict[str, Any]:
         seen_types.add(a_type)
         for key in CLASSES:
             if matches_class(key, a_type, is_new_activity_type=novelty):
-                scores[key] += load * (0.4 if key == "voyageur" else 1.0)
+                scores[key] += load * (0.4 if key == "renard" else 1.0)
         ascent = float(act.get("elevationGain", 0) or 0)
         if ascent > 200:
-            scores["paladin"] += ascent / 10.0
+            scores["bouquetin"] += ascent / 10.0
 
     total = sum(scores.values()) or 1.0
     affinities = {k: round(100 * v / total) for k, v in scores.items()}
     best = max(affinities, key=lambda k: affinities[k])
     if affinities[best] == 0:
-        best, affinities[best] = "voyageur", 100
+        best, affinities[best] = "renard", 100
     return {"recommended": best, "affinities": affinities}
 
 

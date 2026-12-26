@@ -1,16 +1,14 @@
-// Onboarding S0→S5 (UX_FLOWS.md §1) — Duolingo pattern: the "aha moment"
-// (personalized class reveal) happens BEFORE any commitment.
-import { useEffect, useState } from 'react'
+// Onboarding (UX_FLOWS.md §1) — the class reveal happens before any
+// commitment. Each step is one painting with one decision on it.
+import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
-import { HeroSprite } from '../sprites.jsx'
-
-const STEPS = ['welcome', 'connect', 'garmin-login', 'scan', 'reveal', 'confirm']
+import { SCENES, classArt, themeVars } from '../art.jsx'
 
 const AUTH_ERRORS = {
   bad_credentials: 'Email ou mot de passe refusé par Garmin.',
-  bad_mfa_code: 'Code refusé — vérifie et réessaie.',
+  bad_mfa_code: 'Code refusé. Vérifie-le et réessaie.',
   rate_limited: 'Garmin limite les tentatives : réessaie dans 20-30 minutes.',
-  no_pending_login: 'Session expirée — repars des identifiants.',
+  no_pending_login: 'Session expirée : reprends depuis tes identifiants.',
   garmin_error: 'Garmin est injoignable pour le moment.',
 }
 
@@ -28,8 +26,6 @@ export default function Onboarding({ onDone }) {
   const [mfaNeeded, setMfaNeeded] = useState(false)
   const [authError, setAuthError] = useState(null)
 
-  const stepIndex = STEPS.indexOf(step)
-
   // Returning from the Strava OAuth redirect: resume the flow seamlessly
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -39,8 +35,8 @@ export default function Onboarding({ onDone }) {
     if (strava === 'connected') startScan('strava')
     else {
       setError(strava === 'denied'
-        ? 'Autorisation Strava refusée — réessaie ou choisis une autre porte.'
-        : 'Échange de jetons Strava impossible — réessaie.')
+        ? 'Autorisation Strava refusée. Réessaie ou choisis une autre source.'
+        : 'La connexion à Strava n\'a pas abouti. Réessaie.')
       setStep('connect')
     }
   }, [])
@@ -139,208 +135,144 @@ export default function Onboarding({ onDone }) {
     }
   }
 
+  const railRef = useRef(null)
+  // The rail opens on the recommended class, then follows the swipe
+  useEffect(() => {
+    if (step !== 'reveal') return
+    railRef.current?.querySelector('[aria-checked="true"]')
+      ?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' })
+  }, [step])
+  const followSwipe = (e) => {
+    const rail = e.currentTarget
+    const mid = rail.scrollLeft + rail.clientWidth / 2
+    const cards = [...rail.children]
+    const nearest = cards.reduce((a, b) => (
+      Math.abs(b.offsetLeft + b.offsetWidth / 2 - mid) < Math.abs(a.offsetLeft + a.offsetWidth / 2 - mid) ? b : a))
+    // on wide screens every card is visible: only clicks select
+    if (rail.scrollWidth > rail.clientWidth + 8) setSelected(nearest.dataset.class)
+  }
+
+  const classes = analysis?.classes
+  const recommended = analysis?.recommendation.recommended
+  const cls = classes?.[selected]
+  const theme = cls && (step === 'reveal' || step === 'confirm') ? themeVars(selected, cls.color) : themeVars('loup')
+
   return (
-    <div className="onb screen">
+    <div className={`onb onb-${step}`} style={theme}>
+      {step !== 'reveal' && (
+        <div className="onb-art" style={{ backgroundImage: `url(${
+          step === 'confirm' ? classArt(selected) : step === 'garmin-login' || step === 'connect' ? SCENES.refuge : SCENES.world})` }} />
+      )}
+
       {step === 'welcome' && (
         <>
-          <div style={{ textAlign: 'center' }}>
-            <HeroSprite playerClass="rodeur" size={120} halo="rgba(62,230,193,0.4)" />
-            <h1 className="px" style={{ marginTop: 24 }}>FITQUEST</h1>
-            <p style={{ color: 'var(--ink-dim)', marginTop: 16, fontSize: 15, lineHeight: 1.6 }}>
-              Ton corps est ton personnage.<br />
-              Chaque séance de sport te fait gagner de l'expérience,<br />
-              monter de niveau et affronter des boss.
-            </p>
-          </div>
-          <div className="cta-zone">
-            <button className="px-btn" onClick={() => setStep('connect')}>COMMENCER L'AVENTURE</button>
+          <h1 className="wordmark">FitQuest</h1>
+          <div className="onb-panel">
+            <p className="onb-pitch">Derrière chez toi, il y a un monde que tu n'as pas encore couru.</p>
+            <button className="btn" onClick={() => setStep('connect')}>Commencer</button>
           </div>
         </>
       )}
 
       {step === 'connect' && (
-        <>
-          <h1 className="px" style={{ fontSize: 15, lineHeight: 1.8 }}>Relie ton grimoire de données</h1>
-          <p style={{ color: 'var(--ink-dim)', fontSize: 14, lineHeight: 1.6 }}>
-            FitQuest lit tes 4 dernières semaines d'entraînement pour découvrir
-            quel héros tu es déjà. L'effort est jugé <b style={{ color: 'var(--ink)' }}>relatif à toi</b> —
-            jamais aux autres.
+        <div className="onb-panel">
+          <h1>D'où viennent tes sorties ?</h1>
+          <p>
+            Tes quatre dernières semaines révèlent l'animal que tu es déjà.
+            L'effort est jugé par rapport à toi, jamais aux autres.
           </p>
-          {error && (
-            <div className="px-panel" style={{ color: 'var(--neon-boss)', fontSize: 12 }}>
-              Connexion Garmin impossible : {error} — réessaie ou pars en mode démo.
-            </div>
-          )}
-          <div className="cta-zone">
-            <button className="px-btn" disabled={busy} onClick={connectGarmin}>⌚ CONNECTER GARMIN</button>
-            <button className="px-btn" disabled={busy} onClick={connectStrava}
-              style={{ background: '#fc5200', boxShadow: '0 4px 0 #7a2800, 0 0 24px rgba(252,82,0,0.35)' }}>
-              🏃 CONNECTER STRAVA
-            </button>
-            <button className="px-btn ghost" onClick={() => startScan('demo')}>MODE DÉMO (SANS COMPTE)</button>
-          </div>
-          <p style={{ color: 'var(--ink-dim)', fontSize: 11, textAlign: 'center' }}>
-            Pas de montre Garmin ? Strava fonctionne avec Apple Watch, Polar,
-            Suunto, Coros… et même un simple téléphone.
-          </p>
-        </>
-      )}
-
-      {step === 'garmin-login' && (
-        <>
-          <h1 className="px" style={{ fontSize: 15, lineHeight: 1.8 }}>
-            {mfaNeeded ? 'Sceau de protection' : 'Pacte avec Garmin'}
-          </h1>
-          <p style={{ color: 'var(--ink-dim)', fontSize: 13, lineHeight: 1.6 }}>
-            {mfaNeeded
-              ? 'Garmin vient de t\'envoyer un code (email ou app). Saisis-le pour sceller le pacte.'
-              : 'Tes identifiants partent directement vers Garmin depuis ton propre serveur ' +
-                'et n\'y sont jamais stockés — seuls des jetons (~1 an) sont conservés.'}
-          </p>
-          {authError && (
-            <div className="px-panel" style={{ color: 'var(--neon-boss)', fontSize: 12 }}>
-              {authError}
-            </div>
-          )}
-          {!mfaNeeded ? (
-            <>
-              <input
-                type="email" value={email} onChange={(e) => setEmail(e.target.value)}
-                placeholder="Email Garmin" autoComplete="username"
-                style={{
-                  background: 'var(--bg-panel)', border: 'none', color: 'var(--ink)',
-                  padding: '14px', fontFamily: 'var(--body)', fontSize: 14, width: '100%',
-                  textAlign: 'center', outline: 'none',
-                }}
-              />
-              <input
-                type="password" value={password} onChange={(e) => setPassword(e.target.value)}
-                placeholder="Mot de passe" autoComplete="current-password"
-                onKeyDown={(e) => { if (e.key === 'Enter' && email && password && !busy) submitLogin() }}
-                style={{
-                  background: 'var(--bg-panel)', border: 'none', color: 'var(--ink)',
-                  padding: '14px', fontFamily: 'var(--body)', fontSize: 14, width: '100%',
-                  textAlign: 'center', outline: 'none',
-                }}
-              />
-              <div className="cta-zone">
-                <button className="px-btn" disabled={busy || !email || !password} onClick={submitLogin}>
-                  {busy ? 'CONNEXION…' : 'SE CONNECTER'}
-                </button>
-                <button className="px-btn ghost" onClick={() => setStep('connect')}>← RETOUR</button>
-              </div>
-            </>
-          ) : (
-            <>
-              <input
-                inputMode="numeric" value={mfaCode} maxLength={6}
-                onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ''))}
-                placeholder="Code à 6 chiffres" autoComplete="one-time-code"
-                onKeyDown={(e) => { if (e.key === 'Enter' && mfaCode.length >= 6 && !busy) submitMfa() }}
-                style={{
-                  background: 'var(--bg-panel)', border: 'none', color: 'var(--ink)',
-                  padding: '14px', fontFamily: 'var(--px)', fontSize: 14, width: '100%',
-                  textAlign: 'center', outline: 'none', letterSpacing: 6,
-                }}
-              />
-              <div className="cta-zone">
-                <button className="px-btn" disabled={busy || mfaCode.length < 6} onClick={submitMfa}>
-                  {busy ? 'VÉRIFICATION…' : 'VALIDER LE CODE'}
-                </button>
-                <button className="px-btn ghost" onClick={() => setMfaNeeded(false)}>← IDENTIFIANTS</button>
-              </div>
-            </>
-          )}
-        </>
-      )}
-
-      {step === 'scan' && (
-        <div style={{ textAlign: 'center' }}>
-          <h2 className="px" style={{ marginBottom: 28 }}>Lecture des runes…</h2>
-          <div className="scan-bar" />
-          <p style={{ color: 'var(--ink-dim)', fontSize: 13, marginTop: 24 }}>
-            Analyse de tes 4 dernières semaines d'activités
-          </p>
+          {error && <p className="notice" role="alert">{error}</p>}
+          <button className="btn" disabled={busy} onClick={connectGarmin}>Connecter Garmin</button>
+          <button className="btn quiet" disabled={busy} onClick={connectStrava}>Connecter Strava</button>
+          <button className="btn text" onClick={() => startScan('demo')}>Essayer sans compte</button>
+          <p className="hint">Strava fonctionne aussi avec Apple Watch, Polar, Suunto, Coros ou un simple téléphone.</p>
         </div>
       )}
 
-      {step === 'reveal' && analysis && (
+      {step === 'garmin-login' && (
+        <form className="onb-panel" onSubmit={(e) => { e.preventDefault(); mfaNeeded ? submitMfa() : submitLogin() }}>
+          <h1>{mfaNeeded ? 'Entre ton code Garmin' : 'Connexion Garmin'}</h1>
+          <p>
+            {mfaNeeded
+              ? 'Garmin vient de te l\'envoyer par email ou dans son app.'
+              : 'Tes identifiants partent directement chez Garmin et ne sont jamais enregistrés ici.'}
+          </p>
+          {authError && <p className="notice" role="alert">{authError}</p>}
+          {!mfaNeeded ? (
+            <>
+              <label>Email
+                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" />
+              </label>
+              <label>Mot de passe
+                <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+              </label>
+              <button className="btn" disabled={busy || !email || !password}>{busy ? 'Connexion…' : 'Se connecter'}</button>
+              <button type="button" className="btn text" onClick={() => setStep('connect')}>Retour</button>
+            </>
+          ) : (
+            <>
+              <label>Code à 6 chiffres
+                <input className="code" inputMode="numeric" value={mfaCode} maxLength={6} autoComplete="one-time-code"
+                  onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ''))} />
+              </label>
+              <button className="btn" disabled={busy || mfaCode.length < 6}>{busy ? 'Vérification…' : 'Valider'}</button>
+              <button type="button" className="btn text" onClick={() => setMfaNeeded(false)}>Changer d'identifiants</button>
+            </>
+          )}
+        </form>
+      )}
+
+      {step === 'scan' && (
+        <div className="onb-panel" role="status">
+          <h1>On suit tes traces…</h1>
+          <p>Lecture de tes quatre dernières semaines.</p>
+          <div className="scan"><span /></div>
+        </div>
+      )}
+
+      {step === 'reveal' && cls && (
         <>
-          <h1 className="px" style={{ fontSize: 14, lineHeight: 1.8, textAlign: 'center' }}>
-            D'après tes {analysis.activityCount} activités,<br />tu es à{' '}
-            <span style={{ color: 'var(--gold)' }}>
-              {analysis.recommendation.affinities[analysis.recommendation.recommended]}%
-            </span>{' '}
-            un<br />
-            <span style={{ color: analysis.classes[analysis.recommendation.recommended].color, fontSize: 18 }}>
-              {analysis.classes[analysis.recommendation.recommended].name.toUpperCase()}
-            </span>
-          </h1>
-          <div className="class-scroll">
-            {Object.entries(analysis.classes).map(([key, cls]) => (
-              <div
-                key={key}
-                className={`class-card${selected === key ? ' selected' : ''}`}
-                style={{ '--card-glow': `${cls.color}44` }}
-                onClick={() => setSelected(key)}
+          <header className="reveal-head">
+            <p>Tes {analysis.activityCount} dernières sorties le disent</p>
+            <h1>Tu es {classes[recommended].name} à {analysis.recommendation.affinities[recommended]}&nbsp;%</h1>
+          </header>
+          <div className="rail" ref={railRef} role="radiogroup" aria-label="Classes" onScroll={followSwipe}>
+            {Object.entries(classes).map(([key, c]) => (
+              <button
+                key={key} type="button" role="radio" aria-checked={selected === key} data-class={key}
+                className="class-card" style={{ ...themeVars(key, c.color), backgroundImage: `url(${classArt(key)})` }}
+                onClick={(e) => {
+                  setSelected(key)
+                  e.currentTarget.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' })
+                }}
               >
-                {key === analysis.recommendation.recommended && <span className="badge-reco">RECO</span>}
-                <HeroSprite playerClass={key} size={72} idle={selected === key} />
-                <div className="cname" style={{ color: cls.color }}>{cls.name}</div>
-                <div className="ctag">{cls.tagline} — {cls.favors}</div>
-                <div className="affinity">AFFINITÉ {analysis.recommendation.affinities[key]}%</div>
-              </div>
+                <span className="class-text">
+                  <span className="class-name">{c.name}</span>
+                  <span className="class-arch">{c.archetype}, {analysis.recommendation.affinities[key]}&nbsp;% d'affinité</span>
+                  <span className="class-tag">{c.tagline}</span>
+                </span>
+              </button>
             ))}
           </div>
-          <p style={{ color: 'var(--ink-dim)', fontSize: 12, textAlign: 'center' }}>
-            Choix non définitif : tu pourras changer de classe une fois par saison.
-          </p>
-          <div className="cta-zone">
-            <button className="px-btn" disabled={!selected} onClick={() => setStep('confirm')}>
-              CHOISIR {selected ? analysis.classes[selected].name.toUpperCase() : ''}
-            </button>
+          <div className="reveal-foot">
+            <button className="btn" onClick={() => setStep('confirm')}>Choisir {cls.name}</button>
           </div>
         </>
       )}
 
-      {step === 'confirm' && analysis && selected && (
-        <>
-          <div style={{ textAlign: 'center' }}>
-            <HeroSprite playerClass={selected} size={120} halo={`${analysis.classes[selected].color}66`} />
-            <h1 className="px" style={{ fontSize: 16, marginTop: 18, color: analysis.classes[selected].color }}>
-              {analysis.classes[selected].name.toUpperCase()}
-            </h1>
-            <p style={{ color: 'var(--ink-dim)', fontSize: 13, marginTop: 10 }}>
-              {analysis.classes[selected].tagline}. XP ×1.5 sur : {analysis.classes[selected].favors}.
-            </p>
-          </div>
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Nom de ton héros (optionnel)"
-            maxLength={16}
-            style={{
-              background: 'var(--bg-panel)', border: 'none', color: 'var(--ink)',
-              padding: '14px', fontFamily: 'var(--px)', fontSize: 11, width: '100%',
-              textAlign: 'center', outline: 'none',
-            }}
-          />
-          <p style={{ color: 'var(--ink-dim)', fontSize: 12, textAlign: 'center' }}>
-            🎁 Ton passé compte : tes {analysis.activityCount} dernières activités
-            seront converties en XP de départ.
-          </p>
-          <div className="cta-zone">
-            <button className="px-btn" disabled={busy} onClick={confirm}>
-              {busy ? 'INVOCATION…' : "ENTRER DANS L'ARÈNE"}
-            </button>
-            <button className="px-btn ghost" onClick={() => setStep('reveal')}>← REVOIR LES CLASSES</button>
-          </div>
-        </>
+      {step === 'confirm' && cls && (
+        <form className="onb-panel" onSubmit={(e) => { e.preventDefault(); if (!busy) confirm() }}>
+          <h1>{cls.name}</h1>
+          <p>{cls.tagline} XP&nbsp;×1,5 sur&nbsp;: {cls.favors}.</p>
+          {error && <p className="notice" role="alert">{error}</p>}
+          <label>Ton nom
+            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={16} autoComplete="nickname" />
+          </label>
+          <button className="btn" disabled={busy}>{busy ? 'Un instant…' : 'Partir'}</button>
+          <button type="button" className="btn text" onClick={() => setStep('reveal')}>Revoir les classes</button>
+          <p className="hint">Tes {analysis.activityCount} dernières sorties comptent déjà : elles deviennent ton XP de départ.</p>
+        </form>
       )}
-
-      <div className="dots">
-        {STEPS.map((s, i) => <span key={s} className={i <= stepIndex ? 'on' : ''} />)}
-      </div>
     </div>
   )
 }

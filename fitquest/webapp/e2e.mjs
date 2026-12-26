@@ -1,84 +1,81 @@
-// E2E drive: full onboarding → tavern → sync ×N until level-up → all tabs.
-// Screenshots to scratchpad.
+// E2E drive: onboarding → refuge → sessions until level-up → every tab.
+// Needs the server on :8000 with a blank profile (POST /api/reset).
+// Screenshots go to $SHOTS_DIR when it is set.
 import { chromium } from 'playwright'
 
 const SHOTS = process.env.SHOTS_DIR
 const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' })
 const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
-const shot = (name) => page.screenshot({ path: `${SHOTS}/${name}.png` })
+const shot = (name) => SHOTS && page.screenshot({ path: `${SHOTS}/${name}.png` })
 const fail = async (msg) => { console.error('FAIL:', msg); await shot('failure'); process.exit(1) }
+const see = (selector, what, timeout = 8000) =>
+  page.waitForSelector(selector, { timeout }).catch(() => fail(what))
+
+const crashes = []
+page.on('pageerror', (e) => crashes.push(String(e)))
+const missing = []
+page.on('response', (r) => r.status() === 404 && missing.push(r.url()))
 
 await page.goto('http://localhost:8000/')
 
-// S1 welcome
-await page.waitForSelector('text=FITQUEST', { timeout: 8000 }).catch(() => fail('welcome screen'))
-await shot('01-onboarding-welcome')
-await page.click('text=COMMENCER')
+// Welcome, then the data source
+await see('.wordmark', 'welcome screen')
+await shot('01-welcome')
+await page.click('text=Commencer')
+await see('text=Connecter Garmin', 'data source screen')
+await shot('02-connect')
+await page.click('text=Essayer sans compte')
 
-// S2 connect
-await page.waitForSelector('text=MODE DÉMO')
-await shot('02-onboarding-connect')
-await page.click('text=MODE DÉMO')
+// Class reveal: five totems, the recommended one selected
+await see('.class-card', 'class reveal', 10000)
+const totems = await page.locator('.class-card').count()
+if (totems !== 5) await fail(`expected 5 classes, got ${totems}`)
+if (await page.locator('.class-card[aria-checked="true"]').count() !== 1) await fail('no recommended class')
+console.log('reveal:', (await page.textContent('.reveal-head h1')).trim())
+await shot('03-reveal')
+await page.click('.reveal-foot .btn')
 
-// S3 scan (animated) — catch it mid-scan
-await page.waitForSelector('text=Lecture des runes', { timeout: 4000 }).catch(() => {})
-await shot('03-onboarding-scan')
-
-// S4 reveal
-await page.waitForSelector('.class-card', { timeout: 10000 }).catch(() => fail('reveal'))
-await page.waitForTimeout(400)
-await shot('04-onboarding-reveal')
-const recoText = await page.textContent('h1.px')
-console.log('reveal:', recoText.replace(/\s+/g, ' ').trim())
-await page.click('.cta-zone button:not([disabled])')
-
-// S5 confirm
-await page.waitForSelector('input')
+// Name, then off we go
+await see('input', 'confirm screen')
 await page.fill('input', 'Ben')
-await shot('05-onboarding-confirm')
-await page.click("text=ENTRER DANS L'ARÈNE")
+await shot('04-confirm')
+await page.click('text=Partir')
 
-// Tavern
-await page.waitForSelector('text=NIVEAU', { timeout: 10000 }).catch(() => fail('tavern'))
-await page.waitForTimeout(900) // let XP bar tween
-await shot('06-tavern')
+// Refuge
+await see('.ridge', 'refuge', 10000)
+await page.waitForTimeout(1000) // let the ridge climb
+await shot('05-refuge')
 
-// Sync until level up (max 8 tries)
+// Simulate sessions until a level-up (max 8)
 let leveled = false
 for (let i = 0; i < 8 && !leveled; i++) {
-  await page.click('text=SIMULER UNE SÉANCE')
-  await page.waitForTimeout(500)
-  if (i === 0) await shot('07-sync-floating-xp')
-  leveled = await page.locator('text=LEVEL UP!').isVisible().catch(() => false)
-  if (!leveled) {
-    await page.waitForTimeout(900)
-    leveled = await page.locator('text=LEVEL UP!').isVisible().catch(() => false)
-  }
+  await page.click('.sync')
+  leveled = await page.waitForSelector('.levelup', { timeout: 1600 }).then(() => true, () => false)
+  if (i === 0) await shot('06-session')
 }
 if (leveled) {
-  await page.waitForTimeout(400)
-  await shot('08-levelup')
-  await page.click('.overlay')
-} else console.log('note: no level-up in 8 syncs (fine, random loads)')
+  await page.waitForTimeout(900)
+  await shot('07-levelup')
+  await page.click('.levelup .btn')
+} else console.log('note: no level-up in 8 sessions (fine, random loads)')
 
-// Hero tab
-await page.click('.tab-bar button:nth-child(2)')
-await page.waitForSelector('text=Attributs')
-await page.waitForTimeout(800)
-await shot('09-hero-sheet')
+// Every tab shows its own content
+const TABS = [
+  ['hero', 'text=Attributs', '08-totem'],
+  ['map', '.fog-canvas', '09-carte'],
+  ['quests', 'text=Défis de la semaine', '10-defis'],
+  ['journal', '.act-row', '11-carnet'],
+]
+for (const [tab, selector, name] of TABS) {
+  await page.click(`[data-tab=${tab}]`)
+  await see(selector, `${tab} tab`)
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+  if (overflow > 0) await fail(`${tab} tab scrolls sideways by ${overflow}px`)
+  await page.waitForTimeout(600)
+  await shot(name)
+}
 
-// Quests tab
-await page.click('.tab-bar button:nth-child(3)')
-await page.waitForSelector('text=RÉCOMPENSE')
-await page.waitForTimeout(800)
-await shot('10-quests-boss')
-
-// Journal tab
-await page.click('.tab-bar button:nth-child(4)')
-await page.waitForSelector('.act-row', { timeout: 6000 }).catch(() => fail('journal'))
-await shot('11-journal')
-
-const xpRows = await page.locator('.axp').count()
-console.log(`journal rows: ${xpRows}`)
+if (crashes.length) await fail(crashes.join('\n'))
+if (missing.length) await fail(`missing files: ${missing.join(', ')}`)
 console.log('E2E OK')
 await browser.close()

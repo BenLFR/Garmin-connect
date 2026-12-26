@@ -1,6 +1,8 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import '@fontsource/press-start-2p'
+import '@fontsource-variable/archivo/wdth.css'
+import '@fontsource-variable/hanken-grotesk'
+import 'leaflet/dist/leaflet.css'
 import './styles.css'
 import App from './App.jsx'
 

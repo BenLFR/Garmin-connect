@@ -24,20 +24,20 @@ from . import engine
 # Generic templates: (id, label, metric, target, reward_xp)
 # metrics: sessions | load | long_session_min | pr
 GENERIC_QUESTS = [
-    ("g_sessions3", "Aventurier assidu — 3 séances cette semaine", "sessions", 3, 150),
-    ("g_load400", "Forgeron de l'effort — 400 de load cumulé", "load", 400, 180),
-    ("g_long60", "Longue traque — 1 séance de 60 min ou plus", "long_session_min", 60, 150),
-    ("g_sessions4", "Infatigable — 4 séances cette semaine", "sessions", 4, 220),
-    ("g_load550", "Marteau de guerre — 550 de load cumulé", "load", 550, 240),
-    ("g_pr", "Gloire éternelle — bats un record personnel", "pr", 1, 250),
+    ("g_sessions3", "Trois départs — 3 séances cette semaine", "sessions", 3, 150),
+    ("g_load400", "Souffle régulier — 400 de charge cumulée", "load", 400, 180),
+    ("g_long60", "La grande boucle — 1 séance de 60 min ou plus", "long_session_min", 60, 150),
+    ("g_sessions4", "Quatre départs — 4 séances cette semaine", "sessions", 4, 220),
+    ("g_load550", "Grosse semaine — 550 de charge cumulée", "load", 550, 240),
+    ("g_pr", "Nouvelle borne — bats un record personnel", "pr", 1, 250),
 ]
 
 # Geo quests (world map): metric new_hexes = hexes first revealed this week.
 # Appended as a 4th quest when the map has data — kept out of GENERIC_QUESTS
 # so the historical Random(week_key) draws stay unchanged.
 GEO_QUESTS = [
-    ("q_geo5", "Cartographe — révèle 5 nouveaux hexagones", "new_hexes", 5, 200),
-    ("q_geo10", "Grand arpenteur — révèle 10 nouveaux hexagones", "new_hexes", 10, 260),
+    ("q_geo5", "Cartographe — révèle 5 nouvelles zones", "new_hexes", 5, 200),
+    ("q_geo10", "Grand arpenteur — révèle 10 nouvelles zones", "new_hexes", 10, 260),
 ]
 
 # Segment quests join the geo pool once the player has re-runnable routes
@@ -48,11 +48,11 @@ SEGMENT_QUESTS = [
 
 # Class-flavored: metric class_minutes = minutes on class-matching activities
 CLASS_QUESTS = {
-    "rodeur": ("c_rodeur", "Sentier du Rôdeur — 120 min d'aérobie", "class_minutes", 120, 200),
-    "assassin": ("c_assassin", "Contrat de l'Assassin — 40 min d'intensité", "class_minutes", 40, 200),
-    "guerrier": ("c_guerrier", "Épreuve du Guerrier — 60 min de force", "class_minutes", 60, 200),
-    "paladin": ("c_paladin", "Serment du Paladin — 90 min en montée", "class_minutes", 90, 200),
-    "voyageur": ("c_voyageur", "Carnet du Voyageur — 2 types d'activités différents", "class_types", 2, 200),
+    "loup": ("c_loup", "La longue foulée — 120 min d'aérobie", "class_minutes", 120, 200),
+    "faucon": ("c_faucon", "En piqué — 40 min d'intensité", "class_minutes", 40, 200),
+    "ours": ("c_ours", "Déplacer la montagne — 60 min de force", "class_minutes", 60, 200),
+    "bouquetin": ("c_bouquetin", "Plus haut que les arbres — 90 min en montée", "class_minutes", 90, 200),
+    "renard": ("c_renard", "Hors des sentiers — 2 types d'activités différents", "class_types", 2, 200),
 }
 
 
@@ -76,7 +76,7 @@ def weekly_quests(player_class: str, d: Optional[date] = None,
     widens to segment quests once re-runnable routes exist."""
     rng = random.Random(week_key(d))
     generic = rng.sample(GENERIC_QUESTS, 2)
-    cls = CLASS_QUESTS.get(player_class, CLASS_QUESTS["voyageur"])
+    cls = CLASS_QUESTS.get(player_class, CLASS_QUESTS["renard"])
     picked = [*generic, cls]
     if with_geo:
         pool = GEO_QUESTS + (SEGMENT_QUESTS if with_segments else [])
@@ -119,9 +119,9 @@ def quest_progress(quests: List[Dict[str, Any]], history: List[Dict[str, Any]],
 # ---------------------------------------------------------------------------
 
 NPC_POOL = [
-    ("Kaela", "assassin"), ("Bromm", "guerrier"), ("Sylvane", "rodeur"),
-    ("Aldric", "paladin"), ("Nym", "voyageur"), ("Torvi", "guerrier"),
-    ("Lyra", "assassin"), ("Fenn", "rodeur"),
+    ("Kaela", "faucon"), ("Bromm", "ours"), ("Sylvane", "loup"),
+    ("Aldric", "bouquetin"), ("Nym", "renard"), ("Torvi", "ours"),
+    ("Lyra", "faucon"), ("Fenn", "loup"),
 ]
 
 WORLD_BOSS_NAMES = [

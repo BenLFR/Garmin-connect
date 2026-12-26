@@ -71,7 +71,7 @@ def test_equip_endpoint_refuses_locked_item(monkeypatch, tmp_path):
 
     monkeypatch.setattr(store, "STATE_FILE", tmp_path / "state.json")
     st = {
-        "mode": "demo", "playerName": "T", "class": "rodeur", "totalXp": 0,
+        "mode": "demo", "playerName": "T", "class": "loup", "totalXp": 0,
         "history": [], "seenTypes": [], "lastSyncDate": None,
         "boss": {"name": "b", "level": 1, "maxHp": 10, "hp": 10,
                  "rewardXp": 10, "lore": "", "defeated": False},
