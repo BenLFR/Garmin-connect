@@ -1,7 +1,7 @@
 # FitQuest — Game Design Document
 
 > RPG de fitness par-dessus les données Garmin Connect : **faire du sport = jouer**.
-> Esthétique : **montagne peinte à la gouache**, voir [`DESIGN_SYSTEM.md`](DESIGN_SYSTEM.md). Boucle validée : solo XP + niveaux,
+> Esthétique : **concept art monumental, un coureur minuscule face à des titans de pierre**, voir [`DESIGN_SYSTEM.md`](DESIGN_SYSTEM.md). Boucle validée : solo XP + niveaux,
 > effort relatif, guildes mixtes en phase 2.
 
 ---
@@ -29,11 +29,11 @@ couleurs à toute l'app.
 
 | Classe | Archétype | Terrain | XP favorisée (×1,5) | Signaux |
 |--------|-----------|---------|---------------------|---------|
-| **Loup** | Endurance : il ne court pas vite, il ne s'arrête pas | Forêt boréale, à l'aube | Volume aérobie, longues sorties | Durée et part d'aérobie |
-| **Faucon** | Vitesse : une seconde d'élan, et il est déjà passé | Falaises, avant l'orage | Intervalles, pics d'intensité | Anaerobic TE |
-| **Ours** | Force : la montagne pousse, il pousse plus fort | Gorges et torrents, en fin de jour | Musculation, charge | Séances de renforcement |
-| **Bouquetin** | Ascension : là où le sentier finit, il commence | Arêtes et névés, plein soleil | Dénivelé, côtes | Dénivelé positif |
-| **Renard** | Exploration : jamais deux fois le même chemin | Landes d'automne, au crépuscule | Variété, découverte | Types d'activités différents |
+| **Loup** | Endurance : il ne court pas vite, il ne s'arrête pas | Forêts noyées de brume, à la tombée du jour | Volume aérobie, longues sorties | Durée et part d'aérobie |
+| **Faucon** | Vitesse : une seconde d'élan, et il est déjà passé | Falaises de calcaire, aux herbes d'automne | Intervalles, pics d'intensité | Anaerobic TE |
+| **Ours** | Force : la montagne pousse, il pousse plus fort | Canyon de grès rouge, en fin de jour | Musculation, charge | Séances de renforcement |
+| **Bouquetin** | Ascension : là où le sentier finit, il commence | Arêtes et névés, sous un ciel turquoise | Dénivelé, côtes | Dénivelé positif |
+| **Renard** | Exploration : jamais deux fois le même chemin | Dunes orange, quand la lune se lève | Variété, découverte | Types d'activités différents |
 
 **Rangs** : le nom de l'animal grandit aux niveaux 1, 5, 10 et 20 (Louveteau,
 Coureur de meute, Loup gris, Loup blanc). C'est un titre, sans aucun bonus.

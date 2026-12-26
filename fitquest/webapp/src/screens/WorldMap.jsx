@@ -130,7 +130,7 @@ function makeFogLayer(explored, frontier, radiusM, tile) {
       ctx.beginPath()
       this._tracePath(ctx, explored.filter((h) => h.newThisWeek))
       ctx.globalAlpha = 0.16
-      ctx.fillStyle = '#ffcf6b'
+      ctx.fillStyle = '#ffc06a'
       ctx.fill()
       ctx.filter = 'none'
       ctx.globalAlpha = 1

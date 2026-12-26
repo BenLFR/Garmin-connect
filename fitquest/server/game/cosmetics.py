@@ -8,7 +8,7 @@ TIER and QUESTS CLAIMED only — all of them process/consistency proxies.
 Slots:
 - title: shown under the player's name
 - halo:  colour of the light on the class artwork (overrides the class one)
-- gear:  embroidered patch worn on the player card
+- gear:  patch worn on the player card, cut from a painting
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ ITEMS: List[Dict[str, Any]] = [
      "unlock": {"type": "level", "value": 12}},
     {"id": "h_crimson", "slot": "halo", "name": "Embrasement", "color": "#ff6b4a",
      "unlock": {"type": "bossKills", "value": 5}},
-    # -- gear (patches, drawn in webapp/src/art.jsx) ---------------------------
+    # -- gear (patches, webapp/public/art/ecussons) ---------------------------
     {"id": "g_bandeau", "slot": "gear", "name": "Sentier",
      "unlock": {"type": "level", "value": 4}},
     {"id": "g_epee", "slot": "gear", "name": "Première victoire",

@@ -1,7 +1,7 @@
 // FitQuest service worker — minimal, no build plugin.
 // /api/* is NEVER cached (live game data); navigations are network-first
 // with the cached shell as offline fallback; hashed assets are cache-first.
-const CACHE = 'fitquest-v2'
+const CACHE = 'fitquest-v3'
 const SHELL = ['/', '/manifest.webmanifest']
 
 self.addEventListener('install', (e) => {

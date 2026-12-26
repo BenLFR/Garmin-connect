@@ -18,7 +18,7 @@ export function equippedVisuals(cosmetics) {
 
 const SLOTS = [['gear', 'Écussons'], ['halo', 'Lumières'], ['title', 'Titres']]
 
-function Item({ item, equipped, busy, onToggle }) {
+function Item({ item, equipped, busy, art, onToggle }) {
   const locked = !item.unlocked
   return (
     <button
@@ -26,7 +26,7 @@ function Item({ item, equipped, busy, onToggle }) {
       onClick={() => onToggle(item)}
     >
       {item.slot === 'gear' && <Patch id={item.id} size={72} locked={locked} />}
-      {item.slot === 'halo' && <span className="swatch" style={{ '--c': item.color }} />}
+      {item.slot === 'halo' && <span className="swatch" style={{ '--c': item.color, '--art': `url(${art})` }} />}
       <span className="item-name">{item.name}</span>
       {locked && <small><Lock size={11} aria-hidden="true" /> {item.unlockLabel}</small>}
       {equipped && <small>Porté</small>}
@@ -95,7 +95,8 @@ export default function Hero({ state, onState }) {
               <h2>{title} <small>{items.filter((i) => i.unlocked).length} sur {items.length}</small></h2>
               <div className={`items items-${slot}`}>
                 {items.map((item) => (
-                  <Item key={item.id} item={item} busy={busy} equipped={equipped[slot] === item.id} onToggle={toggle} />
+                  <Item key={item.id} item={item} busy={busy} equipped={equipped[slot] === item.id}
+                    art={classArt(player.class)} onToggle={toggle} />
                 ))}
               </div>
             </section>

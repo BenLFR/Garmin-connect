@@ -85,7 +85,7 @@ export default function Refuge({ state, lastEvent, onSync, syncing, onNavigate }
         <div className={`hero-art art-${player.class}`} style={{ backgroundImage: `url(${classArt(player.class)})` }} />
         <div className="hero-text">
           {visuals.gear && <Patch id={visuals.gear} size={58} />}
-          <h1>{player.name}</h1>
+          <h1 style={{ '--len': player.name.length }}>{player.name}</h1>
           <p>{player.rank.name}{visuals.title && <span>{visuals.title}</span>}</p>
           <div className="hero-level"><small>Niveau</small>{level.level}</div>
         </div>

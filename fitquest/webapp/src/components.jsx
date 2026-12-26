@@ -48,7 +48,9 @@ export function Bar({ value, max, color, size, label }) {
 
 // ---------------------------------------------------------------------------
 // Ridge — the XP bar: an elevation profile climbed from left to right.
-// Every level has its own profile, so a new level is a new climb.
+// Every level has its own profile, so a new level is a new climb. Each slope is
+// one flat plane, lit when it climbs and in shadow when it drops, like the rocks
+// in the paintings.
 // ---------------------------------------------------------------------------
 
 const RIDGE_W = 340
@@ -83,17 +85,26 @@ export function Ridge({ level, value, max, nextLabel }) {
   const [x0, y0] = pts[i]
   const [x1, y1] = pts[i + 1]
   const y = y0 + ((x - x0) / (x1 - x0)) * (y1 - y0)
+  const planes = pts.slice(1).map(([bx, by], k) => {
+    const [ax, ay] = pts[k]
+    return (
+      <path key={k} className={by < ay ? 'lit' : 'shade'}
+        d={`M${ax} ${ay}L${bx} ${by}L${bx + 16} ${RIDGE_H}L${ax + 16} ${RIDGE_H}Z`} />
+    )
+  })
   return (
     <div className="ridge" role="progressbar" aria-label="Expérience" aria-valuemin={0} aria-valuenow={value} aria-valuemax={max}>
       <svg viewBox={`0 0 ${RIDGE_W} ${RIDGE_H}`} aria-hidden="true">
         <defs>
-          <clipPath id="ridge-done"><rect x="-4" y="-4" width={x + 4} height={RIDGE_H + 8} /></clipPath>
+          <clipPath id="ridge-shape"><path d={area} /></clipPath>
+          <clipPath id="ridge-done"><rect width={x} height={RIDGE_H} /></clipPath>
         </defs>
-        <path d={area} className="ridge-todo" />
-        <path d={line} className="ridge-line" />
-        <g clipPath="url(#ridge-done)">
-          <path d={area} className="ridge-area" />
-          <path d={line} className="ridge-line done" />
+        <g clipPath="url(#ridge-shape)">
+          <path d={area} className="ridge-base" />
+          <g className="ridge-todo">{planes}</g>
+          <g className="ridge-done" clipPath="url(#ridge-done)">
+            <path d={area} className="ridge-base" />{planes}
+          </g>
         </g>
         <circle cx={Math.max(5, Math.min(x, RIDGE_W - 5))} cy={y} r="5" className="ridge-you" />
       </svg>
